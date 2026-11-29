@@ -2,14 +2,16 @@
 
 ## Web
 
-`web/src/main.tsx` mounts the only page, `pages/PlaybackPage.tsx`, inside the
+`web/src/main.tsx` mounts the workspace, `pages/PlaybackPage.tsx`, inside the
 TanStack Query provider. Read the page first: it lays out the header with the
 recorder, the library sidebar, the notes and transcript columns, the audio
 player bar and the Ask panel, and hands each the session being shown.
+The sidebar opens `/releases` in a new tab. `pages/ReleaseNotesPage.tsx` owns
+the release history. It renders without starting workspace queries or recording.
 
 | Folder | Holds | Start with |
 | --- | --- | --- |
-| `pages/` | The page layout only | `PlaybackPage.tsx` |
+| `pages/` | Workspace layout and release notes | `PlaybackPage.tsx`, `ReleaseNotesPage.tsx` |
 | `features/library/` | Sessions and groups in the sidebar, which session is shown, reloading what the page shows | `LibrarySidebar.tsx`, `refreshWorkspace.ts` |
 | `features/recording/` | Record/pause/stop with either recorder (this browser, or the API's Windows recorder), the recorder's status, the input level meter, audio waiting to upload | `Recorder.tsx`, `browserRecorder.ts` |
 | `features/transcript/` | The transcript timeline: its entries, virtual list, row kinds (`rows/`), ASR status and session settings, the session rerun dialog and its progress row | `TranscriptPanel.tsx`, `RerunDialog.tsx` |

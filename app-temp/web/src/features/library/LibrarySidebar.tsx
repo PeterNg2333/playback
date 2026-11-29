@@ -116,6 +116,16 @@ export function LibrarySidebar({ session }: { session: Session | null }) {
           ×
         </IconButton>
       </div>
+      <a
+        className="flex min-h-9.5 items-center gap-2 rounded-lg px-2.5 text-[12px] font-semibold text-muted hover:bg-accent-soft hover:text-accent"
+        href="/releases"
+        target="_blank"
+        rel="noopener"
+      >
+        <Icon name="document" className="size-4" />
+        Release notes
+        <span className="sr-only"> (opens in a new tab)</span>
+      </a>
       <section className={sectionStyle} aria-labelledby="groups-heading">
         <div className={headingStyle}>
           <h2 id="groups-heading" className={headingTextStyle}>

@@ -1,11 +1,32 @@
 import { QueryClientProvider } from "@tanstack/react-query";
+import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles/app.css";
 import { queryClient } from "./lib/queryClient";
-import { PlaybackPage } from "./pages/PlaybackPage";
+import { ReleaseNotesPage } from "./pages/ReleaseNotesPage";
 
-createRoot(document.getElementById("root")!).render(
-  <QueryClientProvider client={queryClient}>
-    <PlaybackPage />
-  </QueryClientProvider>,
-);
+const PlaybackPage = lazy(async () => {
+  const { PlaybackPage } = await import("./pages/PlaybackPage");
+  return { default: PlaybackPage };
+});
+
+const root = createRoot(document.getElementById("root")!);
+
+if (["/releases", "/releases/"].includes(window.location.pathname)) {
+  document.title = "Release notes · Playback";
+  root.render(<ReleaseNotesPage />);
+} else {
+  root.render(
+    <QueryClientProvider client={queryClient}>
+      <Suspense
+        fallback={
+          <p className="p-5 text-sm text-muted" role="status">
+            Loading workspace…
+          </p>
+        }
+      >
+        <PlaybackPage />
+      </Suspense>
+    </QueryClientProvider>,
+  );
+}
