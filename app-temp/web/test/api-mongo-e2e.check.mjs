@@ -16,10 +16,11 @@ const web = offline ? "http://127.0.0.1:5174" : "http://127.0.0.1:5173";
 const api = offline ? "http://127.0.0.1:5079/api" : "http://127.0.0.1:5078/api";
 const healthResponse = await fetch(`${api}/health`);
 assert.equal(healthResponse.status, 200, "Playback API must be running");
-assert.equal(
-  (await healthResponse.json()).mongo,
-  true,
-  "Local MongoDB must be ready",
+const health = await healthResponse.json();
+assert.equal(health.mongo, true, "Local MongoDB must be ready");
+assert.ok(
+  health.asrModels?.length,
+  "Start the offline API with PLAYBACK_ASR_PROVIDER=openrouter and any OPENROUTER_API_KEY value, so it offers the transcription models; offline mode sends nothing",
 );
 
 const browser = await launchBrowser();
@@ -225,7 +226,7 @@ try {
   const fileChooser = page
     .waitForEvent("filechooser", { timeout: 10000 })
     .catch(() => null);
-  await page.getByRole("button", { name: "Attach text material" }).click();
+  await page.getByRole("button", { name: "Attach material" }).click();
   const picked = await fileChooser;
   assert(
     picked,
@@ -243,10 +244,13 @@ try {
     .selectOption("markdown");
   await page.getByLabel("Editable Markdown").fill(markdown);
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByText("v1", { exact: true }).waitFor();
+  await page.waitForFunction(
+    async (id) =>
+      (await (await fetch(`/api/sessions/${id}`)).json()).noteVersion === 1,
+    sessionId,
+  );
   await page.reload();
   await page.getByText(title, { exact: true }).first().waitFor();
-  await page.getByText("v1", { exact: true }).waitFor();
   await page
     .getByTestId("session-group")
     .filter({ hasText: groupName + " renamed" })
@@ -260,11 +264,11 @@ try {
   await page.locator("#session-materials > summary").click();
   await page.getByText(materialText).waitFor();
   await page.getByRole("button", { name: "Transcript settings" }).click();
-  await page.getByLabel("Spoken language").selectOption("yue-en");
+  await page.locator("#asr-language").selectOption("yue-en");
   await page
-    .getByLabel("Transcription model", { exact: true })
+    .locator("#asr-model")
     .selectOption("openai/whisper-large-v3-turbo");
-  await page.getByLabel("Notes language").selectOption("zh-Hans");
+  await page.locator("#note-language").selectOption("zh-Hans");
   await page.waitForFunction(async (id) => {
     const saved = await (await fetch(`/api/sessions/${id}`)).json();
     return (
@@ -278,12 +282,12 @@ try {
   await page.waitForFunction(
     () => document.getElementById("asr-language")?.disabled === false,
   );
-  assert.equal(await page.getByLabel("Spoken language").inputValue(), "yue-en");
+  assert.equal(await page.locator("#asr-language").inputValue(), "yue-en");
   assert.equal(
-    await page.getByLabel("Transcription model", { exact: true }).inputValue(),
+    await page.locator("#asr-model").inputValue(),
     "openai/whisper-large-v3-turbo",
   );
-  assert.equal(await page.getByLabel("Notes language").inputValue(), "zh-Hans");
+  assert.equal(await page.locator("#note-language").inputValue(), "zh-Hans");
   await page.getByLabel("Enable translation").check();
   await page.getByLabel("Translation target language").selectOption("en");
   await page.waitForFunction(async (id) => {
@@ -352,14 +356,15 @@ try {
     0,
     "Digital silence must not create a transcript",
   );
-  assert.equal(savedSession.noteMarkdown, markdown);
+  // Text before a ## heading becomes the topic Notes.
+  assert.equal(savedSession.noteMarkdown, `## 1 Notes\n\n${markdown}`);
   assert.deepEqual(
     savedSession.materials.map((material) => material.text),
     [materialText],
   );
   const quietAudio = page
     .getByTestId("silence-row")
-    .filter({ hasText: "No audio" })
+    .filter({ hasText: "Quiet audio" })
     .first();
   await quietAudio.locator("summary").waitFor({ timeout: 10_000 });
   await quietAudio.locator("summary").click();
@@ -403,6 +408,11 @@ try {
   const mixedAudio = page.waitForResponse((response) =>
     response.url().endsWith(`/api/sessions/${sessionId}/audio/segments/0`),
   );
+  // Playback starts with one source; this session's first one is silent.
+  await page
+    .getByRole("combobox", { name: "Audio sources" })
+    .selectOption("mix");
+  await page.getByLabel("Playback mode").click();
   await page.getByRole("button", { name: "Full session" }).click();
   assert.equal(
     (await mixedAudio).status(),
@@ -462,7 +472,7 @@ try {
       .waitFor();
     const retained = await (await fetch(`${api}/sessions/${sessionId}`)).json();
     assert.equal(retained.groupId, null);
-    assert.equal(retained.noteMarkdown, markdown);
+    assert.equal(retained.noteMarkdown, `## 1 Notes\n\n${markdown}`);
     assert.deepEqual(
       retained.materials.map((material) => material.text),
       [materialText],

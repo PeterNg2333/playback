@@ -204,5 +204,6 @@ select by CSS class, because classes are styling and change with it.
 `validation-replay` replay saved runs from `app-temp/data/validation/runs/`.
 `api-mongo-e2e`, `layout-live-api` and the other `validation-*`
 scripts need the local API (and MongoDB). For an offline E2E without the
-microphone, start the API with `PLAYBACK_OFFLINE_TEST=yes` and set
+microphone, start the API with `PLAYBACK_OFFLINE_TEST=yes`,
+`PLAYBACK_ASR_PROVIDER=openrouter` and any `OPENROUTER_API_KEY` value (nothing is sent), and set
 `PLAYBACK_E2E_SKIP_CAPTURE=yes` for `api-mongo-e2e.check.mjs`.

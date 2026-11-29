@@ -94,14 +94,15 @@ try {
   const versions = (await call(`/sessions/${first.id}/notes`)).data;
   assert.deepEqual(
     versions.map((x) => x.markdown),
-    ["# First", "# Second"],
+    ["## 1 Notes\n\n# First", "## 1 Notes\n\n# Second"],
+    "Text before a ## heading becomes the topic Notes",
   );
   assert.match(versions[1].inputHash, /^[a-f0-9]{64}$/);
   assert.equal(versions[1].basedOnVersion, 1);
   assert.equal((await call(`/sessions/${second.id}`)).data.noteVersion, 0);
   const restored = (await call(`/sessions/${first.id}/notes/1/restore`, "POST")).data;
   assert.equal(restored.version, 3);
-  assert.equal((await call(`/sessions/${first.id}`)).data.noteMarkdown, "# First");
+  assert.equal((await call(`/sessions/${first.id}`)).data.noteMarkdown, "## 1 Notes\n\n# First");
   await call(`/sessions/${first.id}/notes/2/restore`, "POST");
   assert.equal((await call(`/sessions/${first.id}/notes`)).data.length, 4, "Restore preserves every earlier version");
 
@@ -417,7 +418,7 @@ try {
     assert.equal(failed.noteAttempts, 0);
     const firstActivity = (await call(`/sessions/${first.id}/activity`)).data;
     const failedRevisions = firstActivity.filter(
-      (item) => item.task === "Note revision" && item.status === "failed",
+      (item) => item.task.startsWith("Note ") && item.status === "failed",
     );
     assert.equal(failedRevisions.length, 1);
     assert.match(failedRevisions[0].summary, /offline/i);
@@ -430,13 +431,13 @@ try {
     assert.equal(failed.noteAttempts, 0);
     const retryActivity = (await call(`/sessions/${first.id}/activity`)).data;
     const retriedRevisions = retryActivity.filter(
-      (item) => item.task === "Note revision" && item.status === "failed",
+      (item) => item.task.startsWith("Note ") && item.status === "failed",
     );
     assert.equal(retriedRevisions.length, 2);
     assert.equal(new Set(retriedRevisions.map((item) => item.id)).size, 2);
     assert.equal(
       (await call(`/sessions/${first.id}`)).data.noteMarkdown,
-      "# Second",
+      "## 1 Notes\n\n# Second",
       "Failed AI must preserve the user note",
     );
     await call(`/sessions/${first.id}/translation`, "PUT", {
