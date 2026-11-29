@@ -18,6 +18,7 @@ const EditSpeakerForm = ({
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const remembered = !!speaker.profileId && speaker.suggestedHere !== false;
 
   return (
     <ModalDialog title="Edit speaker" onClose={close}>
@@ -81,14 +82,16 @@ const EditSpeakerForm = ({
             onChange={(event) => setName(event.target.value)}
           />
         </label>
-        {speaker.canRemember && !speaker.profileId && !profileId && (
+        {speaker.canRemember && !remembered && !profileId && (
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={remember}
               onChange={(event) => setRemember(event.target.checked)}
             />
-            Remember this voice for future meetings
+            {speaker.profileId
+              ? "Also suggest this voice here"
+              : "Remember this voice for future meetings"}
           </label>
         )}
         {error && (

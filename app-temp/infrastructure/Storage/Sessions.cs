@@ -54,7 +54,7 @@ public partial class PlaybackStore
         var moved = await Collection<SessionRecord>("sessions").UpdateManyAsync(
             x => x.GroupId == id,
             Builders<SessionRecord>.Update.Set(x => x.GroupId, null));
-        await UngroupProfiles(id);
+        await RemoveProfileGroup(id);
         if (deleted.DeletedCount == 0 && moved.MatchedCount == 0)
             throw new InvalidOperationException("Group not found");
         foreach (var member in members) Touch(member, "group");

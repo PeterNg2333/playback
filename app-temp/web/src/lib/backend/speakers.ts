@@ -12,7 +12,17 @@ const SpeakerLabel = z.object({
   candidates: z.array(
     z.object({ id: z.string(), name: z.string(), score: z.number() }),
   ),
+  // An API from before voices belonged to the account links only voices of the session's group.
+  suggestedHere: z.boolean().optional(),
 });
+// A remembered voice and the groups (or "ungrouped") whose meetings suggest it.
+const Voice = z.object({
+  id: z.string(),
+  name: z.string(),
+  groupIds: z.array(z.string()),
+  canMatch: z.boolean(),
+});
+const Voices = z.array(Voice);
 const SpeakerWindow = z.object({
   id: z.string(),
   sourceId: z.string(),
@@ -37,29 +47,31 @@ const SpeakerMessage = z.object({
 });
 
 type SpeakerLabel = z.infer<typeof SpeakerLabel>;
+type Voice = z.infer<typeof Voice>;
 type SpeakerSnapshot = z.infer<typeof SpeakerSnapshot>;
 type SpeakerMessage = z.infer<typeof SpeakerMessage>;
 const speakerKey = (id: string) => ["speakers", id] as const;
-const groupSpeakerKey = (id: string) => ["group-speakers", id] as const;
-const GroupSpeakers = z.array(z.object({ id: z.string(), name: z.string() }));
-const useGroupSpeakers = (id: string) =>
+const voicesKey = ["voices"] as const;
+const UNGROUPED = "ungrouped";
+const useVoices = () =>
   useQuery({
-    queryKey: groupSpeakerKey(id),
-    queryFn: () => api.get(`/groups/${id}/speakers`, GroupSpeakers),
+    queryKey: voicesKey,
+    queryFn: () => api.get("/speakers", Voices),
   });
 
-const renameGroupSpeaker = async (
-  groupId: string,
+const updateVoice = async (
   id: string,
-  name: string,
+  edit: { name?: string; groupIds?: string[] },
 ) => {
-  const speakers = await api.put(
-    `/groups/${groupId}/speakers/${id}`,
-    { name },
-    GroupSpeakers,
-  );
-  queryClient.setQueryData(groupSpeakerKey(groupId), speakers);
+  const voices = await api.put(`/speakers/${id}`, edit, Voices);
+  queryClient.setQueryData(voicesKey, voices);
   void queryClient.invalidateQueries({ queryKey: ["speakers"] });
+};
+
+const deleteVoice = async (id: string) => {
+  await api.delete(`/speakers/${id}`);
+  void queryClient.invalidateQueries({ queryKey: ["speakers"] });
+  await queryClient.invalidateQueries({ queryKey: voicesKey });
 };
 const loadSpeakers = (id: string, after = 0) =>
   api.get(`/sessions/${id}/speakers?after=${after}`, SpeakerSnapshot);
@@ -175,7 +187,7 @@ const editSpeaker = async (
     (previous) => previous && { ...previous, speakers },
   );
   if (edit.remember || edit.profileId)
-    void queryClient.invalidateQueries({ queryKey: ["group-speakers"] });
+    void queryClient.invalidateQueries({ queryKey: voicesKey });
 };
 
 const speakerIdsInRange = (
@@ -205,15 +217,17 @@ const speakerIdsInRange = (
 
 export {
   SpeakerMessage,
+  UNGROUPED,
   acceptSpeakerMessage,
+  deleteVoice,
   editSpeaker,
   refreshSpeakers,
-  renameGroupSpeaker,
   speakerEnabled,
   speakerIdsInRange,
   speakerKey,
-  useGroupSpeakers,
   useNativeSpeakerUpdates,
+  updateVoice,
   useSpeakers,
+  useVoices,
 };
-export type { SpeakerLabel };
+export type { SpeakerLabel, Voice };

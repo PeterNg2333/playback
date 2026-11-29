@@ -97,8 +97,12 @@ assert.equal(confirmed.speakers.find(speaker => speaker.id === nextAlice).profil
 await call("PUT", `/sessions/${second.id}/group`, { groupId: otherGroup.id });
 const moved = (await call("GET", `/sessions/${second.id}/speakers`)).speakers.find(speaker => speaker.id === nextAlice);
 assert.equal(moved.name, "Alice Chen");
-assert.equal(moved.profileId, null);
+assert.equal(moved.profileId, profile.profileId, "A moved meeting keeps its link");
+assert.equal(moved.suggestedHere, false);
 assert.deepEqual(moved.candidates, []);
+await call("PUT", `/speakers/${profile.profileId}`, { groupIds: [group.id, otherGroup.id] });
+assert.equal((await call("GET", `/sessions/${second.id}/speakers`)).speakers.find(speaker => speaker.id === nextAlice).suggestedHere, true);
+await call("PUT", `/speakers/${profile.profileId}`, { groupIds: [group.id] });
 await call("PUT", `/sessions/${second.id}/group`, { groupId: null });
 const ungrouped = (await call("GET", `/sessions/${second.id}/speakers`)).speakers.find(speaker => speaker.id === nextAlice);
 assert.equal(ungrouped.name, "Alice Chen");

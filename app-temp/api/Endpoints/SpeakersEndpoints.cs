@@ -3,6 +3,7 @@ using System.Net.WebSockets;
 using System.Text.Json;
 using Playback.Application.Speakers;
 using Playback.Domain.Audio;
+using Playback.Domain.Models;
 using Playback.Infrastructure.Storage;
 
 namespace Playback.Api.Endpoints;
@@ -13,6 +14,18 @@ public static class SpeakersEndpoints
 
     public static void MapSpeakers(this WebApplication app)
     {
+        app.MapGet("/api/speakers", async (PlaybackStore store, SpeakerProfiles profiles, CancellationToken ct) =>
+            await profiles.Voices(store.SpeakerOwner, ct));
+        app.MapPut("/api/speakers/{voiceId}", async (string voiceId, VoiceEdit edit, PlaybackStore store, SpeakerProfiles profiles, CancellationToken ct) =>
+        {
+            if (edit.GroupIds is { Length: > 500 }) return Results.BadRequest(new { error = "Too many groups" });
+            foreach (var groupId in (edit.GroupIds ?? []).Distinct())
+                if (groupId != SpeakerProfile.Ungrouped) await store.RequireSpeakerGroup(groupId, ct);
+            return await profiles.EditVoice(store.SpeakerOwner, voiceId, edit.Name, edit.GroupIds, ct)
+                ? Results.Ok(await profiles.Voices(store.SpeakerOwner, ct)) : Results.NotFound();
+        });
+        app.MapDelete("/api/speakers/{voiceId}", async (string voiceId, PlaybackStore store, SpeakerProfiles profiles, CancellationToken ct) =>
+            await profiles.DeleteVoice(store.SpeakerOwner, voiceId, ct) ? Results.NoContent() : Results.NotFound());
         app.MapGet("/api/groups/{id}/speakers", async (string id, PlaybackStore store, SpeakerProfiles profiles, CancellationToken ct) =>
         {
             await store.RequireSpeakerGroup(id, ct);
@@ -116,4 +129,5 @@ public static class SpeakersEndpoints
 
     sealed record SpeakerEdit(string? Name, string? ProfileId, bool Remember);
     sealed record GroupSpeakerEdit(string? Name);
+    sealed record VoiceEdit(string? Name, string[]? GroupIds);
 }

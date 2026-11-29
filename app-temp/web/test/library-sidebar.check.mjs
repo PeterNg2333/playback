@@ -5,7 +5,9 @@ import { launchBrowser } from "./browser.mjs";
 
 const browser = await launchBrowser();
 const groups = [{ id: "group-1", name: "Research" }];
-const groupSpeakers = [{ id: "speaker-1", name: "Alice" }];
+const voices = [
+  { id: "speaker-1", name: "Alice", groupIds: ["group-1"], canMatch: true },
+];
 const sessions = [{ id: "session-1", title: "Lecture 12", groupId: null }];
 const errors = [];
 let nextSession = 2;
@@ -31,14 +33,13 @@ try {
     else if (path === "/groups" && method === "POST") {
       data = { id: `group-${groups.length + 1}`, name: input.name };
       groups.push(data);
-    } else if (path === "/groups/group-1/speakers" && method === "GET") {
-      data = groupSpeakers;
-    } else if (
-      path === "/groups/group-1/speakers/speaker-1" &&
-      method === "PUT"
-    ) {
-      groupSpeakers[0].name = input.name;
-      data = groupSpeakers;
+    } else if (path === "/speakers") data = voices;
+    else if (path === "/speakers/speaker-1" && method === "PUT") {
+      Object.assign(voices[0], input);
+      data = voices;
+    } else if (path === "/speakers/speaker-1" && method === "DELETE") {
+      voices.pop();
+      status = 204;
     } else if (path.startsWith("/groups/") && method === "PUT") {
       data = groups.find((group) => group.id === path.split("/")[2]);
       data.name = input.name;
@@ -123,7 +124,21 @@ try {
     .getByRole("button", { name: "Save", exact: true })
     .click();
   await groupSettings.getByText("Alice Chen", { exact: true }).waitFor();
-  assert.equal(groupSpeakers[0].name, "Alice Chen");
+  assert.equal(voices[0].name, "Alice Chen");
+  const suggest = groupSettings.getByRole("checkbox", {
+    name: "Suggest Alice Chen in Research",
+  });
+  assert.equal(await suggest.isChecked(), true);
+  await suggest.click();
+  await page.waitForFunction(
+    () => !document.querySelector("dialog[open] input[type=checkbox]").checked,
+  );
+  assert.deepEqual(voices[0].groupIds, []);
+  assert.equal(
+    await groupSettings.getByRole("button", { name: /^Delete/ }).count(),
+    0,
+    "A group only chooses which voices it suggests",
+  );
   await page.keyboard.press("Escape");
   await groupSettings.waitFor({ state: "hidden" });
   assert.equal(
@@ -131,6 +146,49 @@ try {
     true,
   );
 
+  await page.getByRole("button", { name: "Workspace settings" }).click();
+  const workspace = page.getByRole("dialog", { name: "Workspace settings" });
+  await workspace
+    .getByRole("checkbox", { name: "Suggest Alice Chen in Sessions" })
+    .click();
+  await workspace
+    .getByRole("checkbox", { name: "Suggest Alice Chen in Research" })
+    .click();
+  await workspace
+    .getByRole("checkbox", {
+      name: "Suggest Alice Chen in Research",
+      checked: true,
+    })
+    .waitFor();
+  assert.deepEqual(voices[0].groupIds, ["ungrouped", "group-1"]);
+  // A long name must not push the row's buttons out of a phone's dialog.
+  const longName = "Professor Alice Chen with a long display name";
+  voices[0].name = longName;
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.getByRole("button", { name: "Toggle sessions" }).click();
+  await page.getByRole("button", { name: "Workspace settings" }).click();
+  const remove = workspace.getByRole("button", { name: `Delete ${longName}` });
+  await remove.waitFor();
+  assert.ok(
+    await remove.evaluate(
+      (button) =>
+        button.getBoundingClientRect().right <=
+        button.closest("dialog").getBoundingClientRect().right,
+    ),
+  );
+  voices[0].name = "Alice Chen";
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Close sessions" }).click();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", { name: "Workspace settings" }).click();
+  await workspace.getByRole("button", { name: "Delete Alice Chen" }).click();
+  assert.equal(voices.length, 1, "Forgetting a voice must ask first");
+  await workspace.getByRole("button", { name: "Forget voice" }).click();
+  await workspace.getByText("No remembered speakers yet.").waitFor();
+  assert.equal(voices.length, 0);
+  await page.keyboard.press("Escape");
+  await workspace.waitFor({ state: "hidden" });
   assert.equal(
     await page.getByRole("button", { name: /^Session settings/ }).count(),
     0,

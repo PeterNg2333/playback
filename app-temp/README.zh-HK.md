@@ -73,7 +73,7 @@ Week 3 測試素材喺 `app-temp/data/test-audio/sampleAudio/`：`sampleAudio.m4
 
 ### Meeting Mode 即時分講者
 
-啟動本機 [分講者 worker](diarization-worker/README.md)，再用 `PLAYBACK_DIARIZATION=yes` 啟動 Playback。揀 **Meeting minutes** 錄音時，逐字稿會按音訊時間顯示講者標籤。按標籤可以改今場講者名、確認候選人，或者揀「Remember this voice for future meetings」。有分組嘅會議會喺所屬 Group 記住同尋找講者。按 Group 旁嘅齒輪，喺 **Speakers** tab 可以管理已記住嘅講者名稱。
+啟動本機 [分講者 worker](diarization-worker/README.md)，再用 `PLAYBACK_DIARIZATION=yes` 啟動 Playback。揀 **Meeting minutes** 錄音時，逐字稿會按音訊時間顯示講者標籤。按標籤可以改今場講者名、確認候選人，或者揀「Remember this voice for future meetings」。記住嘅講者屬於成個帳戶，一個名；預設只會喺記住佢嗰個 Group 建議。喺 Workspace 旁嘅齒輪（**Speakers** tab）可以剔選其他 Group、改名或者刪除；Group 旁嘅齒輪可以剔選該 Group 要建議邊個講者。會議轉 Group 或者刪除 Group，已連結嘅講者名都會保留。
 
 ## 已知限制
 

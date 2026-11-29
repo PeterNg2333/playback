@@ -12,7 +12,7 @@ the release history. It renders without starting workspace queries or recording.
 | Folder | Holds | Start with |
 | --- | --- | --- |
 | `pages/` | Workspace layout and release notes | `PlaybackPage.tsx`, `ReleaseNotesPage.tsx` |
-| `features/workspace/` | Sessions and groups in the sidebar, the selected session, and Group settings | `Sidebar.tsx`, `settings/SettingsDialog.tsx` |
+| `features/workspace/` | Sessions and groups in the sidebar, the selected session, and Workspace and Group settings | `Sidebar.tsx`, `settings/SettingsDialog.tsx` |
 | `features/recording/` | Record/pause/stop with either recorder (this browser, or the API's Windows recorder), the recorder's status, the input level meter, audio waiting to upload | `Recorder.tsx`, `browserRecorder.ts` |
 | `features/transcript/` | The transcript timeline: its entries, virtual list, row kinds (`rows/`), ASR status and session settings, the session rerun dialog and its progress row | `TranscriptPanel.tsx`, `RerunDialog.tsx` |
 | `features/player/` | Playback of saved audio through one `<audio>` element | `useAudioPlayer.ts` |
@@ -172,7 +172,7 @@ names.
 - `note-tree.check.mjs` and `note-instruction.check.mjs`: the notes components
   with their own Vite server: numbered topics, block edit conflicts, instructions
   and locks.
-- `library-sidebar.check.mjs`: sessions and groups, drag and keyboard moves.
+- `library-sidebar.check.mjs`: sessions and groups, drag and keyboard moves, remembered speakers.
 - `transcript-recording.check.mjs`: timeline, ASR states and retry, player,
   settings, terms, activity, recording controls, Ask failures, and an API without
   the newer capability flags.

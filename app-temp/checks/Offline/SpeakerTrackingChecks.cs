@@ -37,49 +37,60 @@ static class SpeakerTrackingChecks
         Require((await profiles.Labels("meeting-b", "owner-a", default)).Single().ProfileId == candidates[0].Id,
             "Confirmation must survive a fresh read");
 
+        // One voice for the account; its groups only decide which meetings suggest it.
+        var voice = (await profiles.Voices("owner-a", default)).Single();
+        Require(voice.GroupIds.SequenceEqual([SpeakerProfile.Ungrouped]) && voice.CanMatch, "A voice starts where it was remembered");
+        async Task<SpeakerLabel> Label(string meeting, string id) => (await profiles.Labels(meeting, "owner-a", default)).Single(s => s.Id == id);
         store.Groups["meeting-a"] = "group-a";
-        Require(await profiles.Edit("meeting-a", "owner-a", firstId, "Team Alice", null, true, default), "Remember in a new group failed");
-        var groupSpeaker = (await profiles.Group("owner-a", "group-a", default)).Single();
-        Require((await profiles.Group("owner-a", "group-b", default)).Length == 0, "Groups must list their own voices");
-        Require(!await profiles.RenameGroupSpeaker("owner-a", "group-b", groupSpeaker.Id, "Wrong group", default), "Wrong group must not rename a voice");
-        Require(!await profiles.RenameGroupSpeaker("owner-b", "group-a", groupSpeaker.Id, "Wrong owner", default), "Wrong owner must not rename a voice");
-        Require(await profiles.RenameGroupSpeaker("owner-a", "group-a", groupSpeaker.Id, "Alice Chen", default), "Group speaker rename failed");
-        Require((await profiles.Labels("meeting-a", "owner-a", default)).Single(s => s.Id == firstId).Name == "Alice Chen",
-            "A linked session must show the new group name");
+        var movedLabel = await Label("meeting-a", firstId);
+        Require(movedLabel is { Name: "Alice", SuggestedHere: false } && movedLabel.ProfileId == voice.Id && movedLabel.Candidates.Length == 0,
+            "Moving a meeting keeps its link and does not suggest the voice in the new group");
+        Require((await profiles.Group("owner-a", "group-a", default)).Length == 0, "A group must list only its own voices");
+        Require(await profiles.Edit("meeting-a", "owner-a", firstId, "Alice", null, true, default), "Remember in a new group failed");
+        Require((await profiles.Voices("owner-a", default)).Single().GroupIds.SequenceEqual([SpeakerProfile.Ungrouped, "group-a"]) &&
+            (await Label("meeting-a", firstId)).SuggestedHere, "Remembering in another group must add the group, not a second voice");
+
+        Require(!await profiles.RenameGroupSpeaker("owner-a", "group-b", voice.Id, "Wrong group", default), "Wrong group must not rename a voice");
+        Require(!await profiles.RenameGroupSpeaker("owner-b", "group-a", voice.Id, "Wrong owner", default), "Wrong owner must not rename a voice");
+        Require(!await profiles.EditVoice("owner-b", voice.Id, "Wrong owner", ["group-b"], default) && !await profiles.DeleteVoice("owner-b", voice.Id, default) &&
+            (await profiles.Voices("owner-b", default)).Length == 0, "Voices must be scoped to the owner");
+        Require(await profiles.RenameGroupSpeaker("owner-a", "group-a", voice.Id, "Alice Chen", default), "Group speaker rename failed");
+        Require((await Label("meeting-a", firstId)).Name == "Alice Chen" && (await Label("meeting-b", newId)).Name == "Alice Chen",
+            "A rename must reach every linked meeting, whatever its group");
         Require(await profiles.Edit("meeting-a", "owner-a", firstId, "Chair", null, false, default), "Session alias failed");
-        Require((await profiles.Labels("meeting-a", "owner-a", default)).Single(s => s.Id == firstId).Name == "Chair" &&
-            (await profiles.Group("owner-a", "group-a", default)).Single().Name == "Alice Chen", "An alias only renames the speaker in this session");
-
-        store.Groups["meeting-b"] = "group-b";
-        var moved = (await profiles.Labels("meeting-b", "owner-a", default)).Single();
-        Require(moved.Name == "Alice" && moved.ProfileId is null && moved.Candidates.Length == 0,
-            "Moving a session keeps its historical name and switches the matching scope");
-        Require(!await profiles.Edit("meeting-b", "owner-a", newId, "Alice Chen", groupSpeaker.Id, false, default),
-            "A session must refuse to link a voice from a different group");
-        store.Groups["meeting-b"] = "group-a";
-        Require((await profiles.Labels("meeting-b", "owner-a", default)).Single().Candidates.Single().Id == groupSpeaker.Id,
-            "Meetings in the same group must see the group's voice");
-
+        Require((await Label("meeting-a", firstId)).Name == "Chair" && (await profiles.Voices("owner-a", default)).Single().Name == "Alice Chen",
+            "An alias only renames the speaker in this session");
         Require(await profiles.Edit("meeting-a", "owner-a", firstId, "Alice Chen", null, false, default) &&
-            await profiles.RenameGroupSpeaker("owner-a", "group-a", groupSpeaker.Id, "Alice C.", default), "Returning to the group name failed");
-        Require((await profiles.Labels("meeting-a", "owner-a", default)).Single(s => s.Id == firstId).Name == "Alice C.",
-            "Saving the group's own name must not stop later group renames");
+            await profiles.EditVoice("owner-a", voice.Id, "Alice C.", null, default), "Returning to the voice's name failed");
+        Require((await Label("meeting-a", firstId)).Name == "Alice C.", "Saving the voice's own name must not stop later renames");
 
-        Require(await profiles.Edit("meeting-b", "owner-a", newId, "Alice C.", groupSpeaker.Id, false, default), "Linking in the group failed");
-        store.AllSpeakers.Single(s => s.Id == newId).Samples.Add(Axis(9));
-        Require(await profiles.Edit("meeting-b", "owner-a", newId, "Alice C.", groupSpeaker.Id, false, default), "Adding a sample failed");
-        store.Groups["meeting-a"] = "group-b";
-        Require(await profiles.Edit("meeting-a", "owner-a", firstId, "Alice in B", null, true, default), "Remember in group B failed");
-        store.Groups["meeting-a"] = "group-a";
-        Require(await profiles.Edit("meeting-a", "owner-a", firstId, "Robert", null, true, default), "Remember after returning failed");
-        Require((await profiles.Labels("meeting-a", "owner-a", default)).Single(s => s.Id == firstId).Name == "Robert" &&
-            (await profiles.Group("owner-a", "group-a", default)).Single().Name == "Robert", "Remembering after a return must keep the typed name");
-        Require((await store.Profiles("owner-a", "group-a", default)).Single().Samples.Any(s => s.SessionId == "meeting-b"),
-            "Remembering after a return must keep other meetings' samples");
-        Require((await profiles.Group("owner-a", "group-b", default)).Single().Name == "Alice in B", "The other group's voice must not change");
+        var third = await tracker.Open("meeting-c", "microphone", "capture-c").Feed(0, new byte[] { 1, 0 }.Repeat(8000), default);
+        var thirdId = third.Turns.Single().SpeakerId!;
+        store.Groups["meeting-c"] = "group-b";
+        Require((await Label("meeting-c", thirdId)).Candidates.Length == 0, "A group must not be offered a voice it was not given");
+        Require(!await profiles.Edit("meeting-c", "owner-a", thirdId, "Alice", voice.Id, false, default), "A meeting must refuse a voice its group was not given");
+        Require(await profiles.EditVoice("owner-a", voice.Id, null, ["group-b"], default), "Choosing groups failed");
+        Require((await Label("meeting-c", thirdId)).Candidates.Single().Id == voice.Id && (await Label("meeting-a", firstId)) is { Name: "Alice C.", SuggestedHere: false },
+            "Choosing groups decides where a voice is suggested and keeps every link");
+        Require(await profiles.Edit("meeting-c", "owner-a", thirdId, "Alice C.", voice.Id, false, default), "Linking a suggested voice failed");
+
+        Require(await profiles.DeleteVoice("owner-a", voice.Id, default) && (await profiles.Voices("owner-a", default)).Length == 0, "Deleting a voice failed");
+        var kept = await Label("meeting-a", firstId);
+        Require(kept is { Name: "Alice C.", ProfileId: null, CanRemember: true } && (await Label("meeting-c", thirdId)).Name == "Alice C.",
+            "Deleting a voice must keep the names meetings show");
+        Require(await profiles.Edit("meeting-a", "owner-a", firstId, "Alice again", null, true, default) &&
+            (await Label("meeting-a", firstId)) is { Name: "Alice again", ProfileId: not null } && (await Label("meeting-c", thirdId)) is { Name: "Alice C.", ProfileId: null },
+            "A deleted voice can be remembered again without the old links");
+
+        // A voice saved while each one belonged to a single group.
+        store.AddLegacy(new() { Id = "old-x-group-a", OwnerId = "owner-a", GroupId = "group-a", Name = "Legacy", Model = "fixture", Samples = [new("old", "x", Axis(2))] });
+        store.AddLegacy(new() { Id = "old-y-ungrouped", OwnerId = "owner-a", Name = "Loose", Model = "fixture", Samples = [new("old", "y", Axis(3))] });
+        var legacy = (await profiles.Voices("owner-a", default)).ToDictionary(v => v.Name);
+        Require(legacy["Legacy"].GroupIds.SequenceEqual(["group-a"]) && legacy["Loose"].GroupIds.SequenceEqual([SpeakerProfile.Ungrouped]) &&
+            (await profiles.Group("owner-a", "group-a", default)).Any(v => v.Name == "Legacy"), "Voices saved per group must stay where they were");
         await CaptureGap();
         await CaptureClose();
-        Console.WriteLine("Speaker checks passed: reconnect, rename, matching, group and owner isolation, historical names after moving, unchanged names, remembering after a return, silent gaps in system audio, and closing beside a failing or stuck worker");
+        Console.WriteLine("Speaker checks passed: reconnect, rename, matching, group and owner isolation, one voice per account suggested in chosen groups, links kept after moving, unchanged names, deleted and older voices, silent gaps in system audio, and closing beside a failing or stuck worker");
     }
 
     // System audio on Windows: no packets while nothing plays, some without a timestamp, and timestamps that jitter.
@@ -203,7 +214,7 @@ static class SpeakerTrackingChecks
     // Reads return copies and SaveProfile keeps a saved name, as MongoDB does.
     sealed class SpeakerMemory : ISpeakerStore
     {
-        static SpeakerProfile Copy(SpeakerProfile p) => new() { Id = p.Id, OwnerId = p.OwnerId, GroupId = p.GroupId, Name = p.Name, Model = p.Model, Samples = [.. p.Samples] };
+        static SpeakerProfile Copy(SpeakerProfile p) => new() { Id = p.Id, OwnerId = p.OwnerId, GroupIds = p.GroupIds?.ToList(), GroupId = p.GroupId, Name = p.Name, Model = p.Model, Samples = [.. p.Samples] };
         public List<SessionSpeaker> AllSpeakers { get; } = [];
         public Dictionary<string, SpeakerWindow> AllWindows { get; } = [];
         readonly Dictionary<string, SpeakerProfile> profiles = [];
@@ -211,10 +222,11 @@ static class SpeakerTrackingChecks
         public Task<IReadOnlyList<SessionSpeaker>> Speakers(string id, CancellationToken ct)
             => Task.FromResult<IReadOnlyList<SessionSpeaker>>(AllSpeakers.Where(s => s.SessionId == id).ToList());
         public Task<string?> SessionGroup(string sessionId, CancellationToken ct) => Task.FromResult<string?>(Groups.GetValueOrDefault(sessionId));
-        public Task<IReadOnlyList<SpeakerProfile>> Profiles(string owner, string? groupId, CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<SpeakerProfile>>(profiles.Values.Where(p => p.OwnerId == owner && p.GroupId == groupId).Select(Copy).ToList());
-        public Task<IReadOnlyDictionary<string, string>> ProfileNames(string owner, string[] ids, CancellationToken ct)
-            => Task.FromResult<IReadOnlyDictionary<string, string>>(profiles.Values.Where(p => p.OwnerId == owner && ids.Contains(p.Id)).ToDictionary(p => p.Id, p => p.Name));
+        public void AddLegacy(SpeakerProfile profile) => profiles[profile.Id] = profile;
+        public Task<IReadOnlyList<SpeakerProfile>> Profiles(string owner, string? groupId, IEnumerable<string> ids, CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<SpeakerProfile>>(profiles.Values.Where(p => p.OwnerId == owner && (p.SuggestedIn(groupId) || ids.Contains(p.Id))).Select(Copy).ToList());
+        public Task<IReadOnlyList<SpeakerProfile>> AllProfiles(string owner, CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<SpeakerProfile>>(profiles.Values.Where(p => p.OwnerId == owner).Select(Copy).ToList());
         public Task SaveSpeaker(SessionSpeaker speaker, CancellationToken ct)
         {
             if (AllSpeakers.All(s => s.Id != speaker.Id)) AllSpeakers.Add(speaker);
@@ -229,17 +241,23 @@ static class SpeakerTrackingChecks
         }
         public Task SaveProfile(SpeakerProfile profile, string sessionId, CancellationToken ct)
         {
-            if (profiles.TryGetValue(profile.Id, out var saved)) saved.Samples = [.. profile.Samples];
+            if (profiles.TryGetValue(profile.Id, out var saved)) (saved.Samples, saved.GroupIds) = ([.. profile.Samples], profile.GroupIds?.ToList());
             else profiles[profile.Id] = Copy(profile);
             return Task.CompletedTask;
         }
-        public Task<bool> RenameProfile(string owner, string? groupId, string id, string name, CancellationToken ct)
+        Task<bool> Change(string owner, string id, Action<SpeakerProfile> change)
         {
-            if (!profiles.TryGetValue(id, out var profile) || profile.OwnerId != owner || profile.GroupId != groupId)
-                return Task.FromResult(false);
-            profile.Name = name;
+            if (!profiles.TryGetValue(id, out var profile) || profile.OwnerId != owner) return Task.FromResult(false);
+            change(profile);
             return Task.FromResult(true);
         }
+        public Task<bool> RenameProfile(string owner, string id, string name, CancellationToken ct) => Change(owner, id, p => p.Name = name);
+        public Task<bool> SetProfileGroups(string owner, string id, List<string> groupIds, CancellationToken ct) => Change(owner, id, p => p.GroupIds = groupIds);
+        public Task<bool> DeleteProfile(string owner, string id, CancellationToken ct) => Change(owner, id, p =>
+        {
+            foreach (var speaker in AllSpeakers.Where(s => s.ProfileId == id)) (speaker.Name, speaker.ProfileId) = (speaker.Name ?? p.Name, null);
+            profiles.Remove(id);
+        });
         public Task<SpeakerWindow?> Window(string id, CancellationToken ct) => Task.FromResult(AllWindows.GetValueOrDefault(id));
         public Task SaveWindow(SpeakerWindow window, CancellationToken ct)
         {

@@ -264,6 +264,35 @@ try {
   assert.deepEqual(finished.seen.edits, []);
   await finished.close();
 
+  // A voice linked before its meeting moved can be suggested in the new group; one already suggested offers nothing more.
+  for (const suggestedHere of [false, true]) {
+    Object.assign(speaker, {
+      name: "Alice",
+      profileId: "voice",
+      suggestedHere,
+    });
+    const linked = await open({
+      speakers: "on",
+      transcripts: [line(1, 0)],
+    });
+    await linked.page.getByTestId("speaker-label").first().click();
+    const dialog = linked.page.getByRole("dialog", { name: "Edit speaker" });
+    const offer = dialog.getByRole("checkbox", {
+      name: "Also suggest this voice here",
+    });
+    if (suggestedHere)
+      assert.equal(await dialog.getByRole("checkbox").count(), 0);
+    else {
+      await offer.check();
+      await dialog.getByRole("button", { name: "Save", exact: true }).click();
+      await dialog.waitFor({ state: "hidden" });
+      assert.deepEqual(linked.seen.edits, [{ name: "Alice", remember: true }]);
+    }
+    await linked.close();
+  }
+  Object.assign(speaker, { name: "Speaker 1", profileId: null });
+  delete speaker.suggestedHere;
+
   // An open editor survives its row becoming part of a passage while recording goes on.
   const editing = await open({
     speakers: "on",

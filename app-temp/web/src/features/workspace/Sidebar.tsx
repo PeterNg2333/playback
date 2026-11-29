@@ -23,7 +23,8 @@ import { SessionItem } from "./SessionItem";
 import { useCaptureStatus } from "../recording/captureQuery";
 import { AiFlowDialog } from "../activity/AiFlowDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { GroupSpeakers } from "./settings/GroupSpeakers";
+import { Voices } from "./settings/Voices";
+import { UNGROUPED } from "../../lib/backend/speakers";
 
 export function Sidebar({ session }: { session: Session | null }) {
   const [navOpen, setNavOpen] = usePlaybackField("navOpen");
@@ -33,7 +34,7 @@ export function Sidebar({ session }: { session: Session | null }) {
   const { sessions, groups } = useWorkspace();
   const disabled = !health?.mongo || !!busy;
   const [flowGroup, setFlowGroup] = useState<Group | null>(null);
-  const [settingsGroup, setSettingsGroup] = useState<Group | null>(null);
+  const [settings, setSettings] = useState<Group | "workspace" | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -110,14 +111,25 @@ export function Sidebar({ session }: { session: Session | null }) {
     <SideNav open={navOpen} label="Sessions and groups">
       <div className="mx-2.5 mt-px mb-3.5 flex items-center justify-between text-[10px] font-bold tracking-[0.09em] text-muted uppercase">
         <span>Workspace</span>
-        <IconButton
-          small
-          className="tracking-[normal] md:hidden"
-          aria-label="Close sessions"
-          onClick={() => setNavOpen(false)}
-        >
-          ×
-        </IconButton>
+        <div className="flex items-center gap-1">
+          <SidebarButton
+            type="button"
+            aria-haspopup="dialog"
+            aria-label="Workspace settings"
+            title="Workspace settings"
+            onClick={() => setSettings("workspace")}
+          >
+            <Icon name="settings" className="size-3.75" />
+          </SidebarButton>
+          <IconButton
+            small
+            className="tracking-[normal] md:hidden"
+            aria-label="Close sessions"
+            onClick={() => setNavOpen(false)}
+          >
+            ×
+          </IconButton>
+        </div>
       </div>
       <a
         className="flex min-h-9.5 items-center gap-2 rounded-lg px-2.5 text-[12px] font-semibold text-muted hover:bg-accent-soft hover:text-accent"
@@ -193,7 +205,7 @@ export function Sidebar({ session }: { session: Session | null }) {
                   aria-haspopup="dialog"
                   aria-label={`Group settings for ${group.name}`}
                   title="Group settings"
-                  onClick={() => setSettingsGroup(group)}
+                  onClick={() => setSettings(group)}
                 >
                   <Icon name="settings" className="size-3.75" />
                 </SidebarButton>
@@ -281,19 +293,38 @@ export function Sidebar({ session }: { session: Session | null }) {
         )}
       </section>
 
-      {settingsGroup && (
+      {settings === "workspace" ? (
         <SettingsDialog
-          key={settingsGroup.id}
-          title={`Group settings · ${settingsGroup.name}`}
+          title="Workspace settings"
           tabs={[
             {
               id: "speakers",
               label: "Speakers",
-              content: <GroupSpeakers groupId={settingsGroup.id} />,
+              content: (
+                <Voices
+                  canDelete
+                  places={[{ id: UNGROUPED, name: "Sessions" }, ...groups]}
+                />
+              ),
             },
           ]}
-          onClose={() => setSettingsGroup(null)}
+          onClose={() => setSettings(null)}
         />
+      ) : (
+        settings && (
+          <SettingsDialog
+            key={settings.id}
+            title={`Group settings · ${settings.name}`}
+            tabs={[
+              {
+                id: "speakers",
+                label: "Speakers",
+                content: <Voices places={[settings]} />,
+              },
+            ]}
+            onClose={() => setSettings(null)}
+          />
+        )
       )}
       <Dialog
         ref={sessionDeleteDialog}

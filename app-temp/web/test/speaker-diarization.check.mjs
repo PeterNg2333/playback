@@ -23,6 +23,7 @@ const request = async (path, method = "GET", body) => {
 
 const title = `E2E demo speaker verification ${Date.now()}`;
 const groupName = `Speaker settings ${Date.now()}`;
+const alice = `Meeting Alice ${Date.now()}`;
 const transcript = "Synthetic speaker verification transcript.";
 const group = await request("/groups", "POST", { name: groupName });
 const { id } = await request("/sessions", "POST", { title, groupId: group.id });
@@ -76,21 +77,15 @@ try {
     .filter({ hasText: transcript });
   await row.getByTestId("speaker-label").first().click({ timeout: 15_000 });
   const editor = page.getByRole("dialog", { name: "Edit speaker" });
-  await editor
-    .getByRole("textbox", { name: "Name", exact: true })
-    .fill("Meeting Alice");
+  await editor.getByRole("textbox", { name: "Name", exact: true }).fill(alice);
   await editor
     .getByRole("checkbox", { name: "Remember this voice for future meetings" })
     .check();
   await editor.getByRole("button", { name: "Save", exact: true }).click();
-  await row
-    .getByRole("button", { name: "Meeting Alice", exact: true })
-    .waitFor();
+  await row.getByRole("button", { name: alice, exact: true }).waitFor();
   await page.reload();
   await page.getByText(title, { exact: true }).first().click();
-  await row
-    .getByRole("button", { name: "Meeting Alice", exact: true })
-    .waitFor();
+  await row.getByRole("button", { name: alice, exact: true }).waitFor();
 
   await page
     .getByRole("button", { name: `Group settings for ${groupName}` })
@@ -99,16 +94,20 @@ try {
     name: `Group settings · ${groupName}`,
   });
   const speakers = settings.getByRole("tabpanel", { name: "Speakers" });
-  await speakers.getByRole("button", { name: "Rename Meeting Alice" }).click();
-  await speakers.getByRole("textbox", { name: "Name" }).fill("Alice Chen");
+  await speakers.getByRole("button", { name: `Rename ${alice}` }).click();
+  await speakers.getByRole("textbox", { name: "Name" }).fill(`${alice} Chen`);
   await speakers.getByRole("button", { name: "Save", exact: true }).click();
-  await speakers.getByText("Alice Chen", { exact: true }).waitFor();
+  await speakers.getByText(`${alice} Chen`, { exact: true }).waitFor();
   if (settingsScreenshot) await page.screenshot({ path: settingsScreenshot });
   await settings.getByRole("button", { name: "Close dialog" }).click();
-  await row.getByRole("button", { name: "Alice Chen", exact: true }).waitFor();
+  await row
+    .getByRole("button", { name: `${alice} Chen`, exact: true })
+    .waitFor();
   await page.reload();
   await page.getByText(title, { exact: true }).first().click();
-  await row.getByRole("button", { name: "Alice Chen", exact: true }).waitFor();
+  await row
+    .getByRole("button", { name: `${alice} Chen`, exact: true })
+    .waitFor();
   console.log(
     "Browser speaker checks passed: live PCM label, saved transcript rename, group rename, and reload",
   );
