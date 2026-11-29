@@ -6,6 +6,8 @@ import type {
 } from "../../lib/backend/schemas";
 import { showError } from "../../lib/store";
 import { enqueueUpload, onUploaded, pendingEndMs } from "./uploadQueue";
+import { speakerEnabled } from "../../lib/backend/speakers";
+import { SpeakerStream } from "./speakerStream";
 import { sha256Hex, wavFile } from "./wav";
 
 // Records in this tab: the microphone through getUserMedia, system audio through screen sharing with audio. Each source
@@ -52,6 +54,7 @@ registerProcessor("playback-pcm-tap", PlaybackPcmTap);
 type SourceId = "microphone" | "system";
 
 type Source = {
+  speakers?: SpeakerStream;
   id: SourceId;
   stream: MediaStream;
   input: MediaStreamAudioSourceNode;
@@ -67,6 +70,8 @@ type Source = {
 };
 
 type Recording = {
+  meeting: boolean;
+  speakerError?: string | null;
   id: string;
   sessionId: string;
   sourceMode: RecordingMode;
@@ -253,7 +258,7 @@ class BrowserRecorder {
       noSoundWarning:
         !recording.paused &&
         Date.now() - recording.lastSoundAt > NO_SOUND_WARNING_MS,
-      error: recording.error,
+      error: recording.error ?? recording.speakerError ?? null,
       levels: Object.fromEntries(
         recording.sources.map((s) => [s.id, recording.paused ? 0 : s.level]),
       ),
@@ -276,7 +281,7 @@ class BrowserRecorder {
     };
   }
 
-  async start(session: Session, mode: RecordingMode) {
+  async start(session: Session, mode: RecordingMode, meeting = false) {
     if (this.current) throw new Error("Recording is already active");
     const support = browserRecording();
     if (!support.microphone)
@@ -303,6 +308,7 @@ class BrowserRecorder {
       await pendingEndMs(session.id).catch(() => 0),
     );
     const recording: Recording = {
+      meeting,
       id: crypto.randomUUID().replaceAll("-", ""),
       sessionId: session.id,
       sourceMode: mode,
@@ -340,6 +346,10 @@ class BrowserRecorder {
     const recording = this.current;
     if (!recording || recording.paused) return;
     recording.paused = true;
+    for (const source of recording.sources) {
+      source.speakers?.close();
+      source.speakers = undefined;
+    }
     this.halt(recording);
     await this.finalize(recording);
     await enqueueUpload({
@@ -378,7 +388,10 @@ class BrowserRecorder {
         stop: true,
       });
     } finally {
-      for (const source of recording.sources) release(source);
+      for (const source of recording.sources) {
+        source.speakers?.close();
+        release(source);
+      }
       void recording.context.close().catch(() => undefined);
       recording.unsubscribe();
       window.removeEventListener("beforeunload", warnBeforeLeaving);
@@ -388,6 +401,20 @@ class BrowserRecorder {
 
   // Seals and renews while recording: one timer checks chunk boundaries, one keeps the stream's lease.
   private run(recording: Recording) {
+    if (recording.meeting) {
+      void speakerEnabled(recording.sessionId).then(({ enabled }) => {
+        if (!enabled || recording !== this.current || recording.paused) return;
+        for (const source of recording.sources) {
+          if (source.speakers) continue;
+          const startMs = recording.offsetMs + (source.frames * 1000) / recording.context.sampleRate;
+          source.speakers = new SpeakerStream(recording.sessionId, source.id, recording.id, startMs, (status) => {
+            recording.speakerError = status;
+          });
+        }
+      }).catch(() => {
+        recording.speakerError = "Speaker tracking is unavailable. Audio is still recording.";
+      });
+    }
     const renew = () =>
       void api
         .put(`/sessions/${recording.sessionId}/streams/${recording.streamId}`, {
@@ -409,6 +436,7 @@ class BrowserRecorder {
   private receive(recording: Recording, source: Source, block: Float32Array) {
     if (recording.paused) return;
     const rate = recording.context.sampleRate;
+    source.speakers?.feed(block, rate);
     const blockMs = (block.length / rate) * 1000;
     let peak = 0,
       energy = 0;
@@ -497,6 +525,7 @@ class BrowserRecorder {
     if (this.current !== recording || !recording.sources.includes(source))
       return;
     void this.finalize(recording);
+    source.speakers?.close();
     release(source);
     recording.sources = recording.sources.filter((s) => s !== source);
     const message = `${sourceLabel(source.id)} ended${source.id === "system" ? " because screen sharing stopped" : ""}`;

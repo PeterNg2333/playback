@@ -1,6 +1,6 @@
 import { TextInputDialog } from "../../components/TextInputDialog";
 import { usePlaybackStore } from "../../lib/store";
-import { closeNameDialog, submitName } from "./useLibrary";
+import { closeNameDialog, submitName } from "./useWorkspace";
 
 // Asks for the name of a new session or group, or a group's new name.
 export function NameDialog() {

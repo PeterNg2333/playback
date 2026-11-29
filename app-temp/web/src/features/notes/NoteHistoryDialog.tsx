@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/backend/client";
-import { refreshWorkspace } from "../library/refreshWorkspace";
+import { refreshWorkspace } from "../workspace/refreshWorkspace";
 import {
   NoteHistoryPageSchema,
   SavedNoteSchema,

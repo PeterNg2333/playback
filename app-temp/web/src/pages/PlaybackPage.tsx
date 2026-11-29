@@ -7,15 +7,15 @@ import { IconButton } from "../components/IconButton";
 import { ErrorToast } from "../components/ErrorToast";
 import { useHealth } from "../lib/useHealth";
 import { AskPanel } from "../features/ask/AskPanel";
-import { NameDialog } from "../features/library/NameDialog";
-import { refreshWorkspace } from "../features/library/refreshWorkspace";
-import { useSelectedSession } from "../features/library/useSelectedSession";
+import { NameDialog } from "../features/workspace/NameDialog";
+import { refreshWorkspace } from "../features/workspace/refreshWorkspace";
+import { useSelectedSession } from "../features/workspace/useSelectedSession";
 import { useCaptureStatus } from "../features/recording/captureQuery";
 import { Recorder } from "../features/recording/Recorder";
 import { useRevealSource } from "../features/sources/useRevealSource";
 import { useAudioPlayer } from "../features/player/useAudioPlayer";
 import { showError, usePlaybackField, usePlaybackStore } from "../lib/store";
-import { LibrarySidebar } from "../features/library/LibrarySidebar";
+import { Sidebar } from "../features/workspace/Sidebar";
 import { NotesPanel } from "../features/notes/NotesPanel";
 import { TranscriptPanel } from "../features/transcript/TranscriptPanel";
 import { RerunDialog } from "../features/transcript/RerunDialog";
@@ -113,7 +113,7 @@ export function PlaybackPage() {
           system audio source.
         </div>
       )}
-      <LibrarySidebar session={session} />
+      <Sidebar session={session} />
       <Workspace>
         <nav
           className="z-5 grid w-full flex-none grid-cols-2 rounded-[9px] border border-line bg-white xl:hidden"

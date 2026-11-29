@@ -5,6 +5,7 @@ import { launchBrowser } from "./browser.mjs";
 
 const browser = await launchBrowser();
 const groups = [{ id: "group-1", name: "Research" }];
+const groupSpeakers = [{ id: "speaker-1", name: "Alice" }];
 const sessions = [{ id: "session-1", title: "Lecture 12", groupId: null }];
 const errors = [];
 let nextSession = 2;
@@ -30,6 +31,14 @@ try {
     else if (path === "/groups" && method === "POST") {
       data = { id: `group-${groups.length + 1}`, name: input.name };
       groups.push(data);
+    } else if (path === "/groups/group-1/speakers" && method === "GET") {
+      data = groupSpeakers;
+    } else if (
+      path === "/groups/group-1/speakers/speaker-1" &&
+      method === "PUT"
+    ) {
+      groupSpeakers[0].name = input.name;
+      data = groupSpeakers;
     } else if (path.startsWith("/groups/") && method === "PUT") {
       data = groups.find((group) => group.id === path.split("/")[2]);
       data.name = input.name;
@@ -95,6 +104,43 @@ try {
     .getByTestId("session-group")
     .filter({ hasText: "Research" });
   const sessionsSection = page.getByRole("region", { name: "Sessions" });
+  const groupGear = group.getByRole("button", {
+    name: "Group settings for Research",
+  });
+  await groupGear.click();
+  const groupSettings = page.getByRole("dialog", {
+    name: "Group settings · Research",
+  });
+  const speakersTab = groupSettings.getByRole("tab", { name: "Speakers" });
+  await speakersTab.waitFor();
+  assert.equal(await speakersTab.getAttribute("aria-selected"), "true");
+  await groupSettings
+    .getByRole("tabpanel", { name: "Speakers" })
+    .getByRole("button", { name: "Rename Alice" })
+    .click();
+  await groupSettings.getByRole("textbox", { name: "Name" }).fill("Alice Chen");
+  await groupSettings
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
+  await groupSettings.getByText("Alice Chen", { exact: true }).waitFor();
+  assert.equal(groupSpeakers[0].name, "Alice Chen");
+  await page.keyboard.press("Escape");
+  await groupSettings.waitFor({ state: "hidden" });
+  assert.equal(
+    await groupGear.evaluate((button) => document.activeElement === button),
+    true,
+  );
+
+  await sessionsSection
+    .getByRole("button", { name: "Session settings for Lecture 12" })
+    .click();
+  const sessionSettings = page.getByRole("dialog", {
+    name: "Session settings · Lecture 12",
+  });
+  await sessionSettings.waitFor();
+  assert.equal(await sessionSettings.getByRole("tab").count(), 0);
+  await sessionSettings.getByRole("button", { name: "Close dialog" }).click();
+  await sessionSettings.waitFor({ state: "hidden" });
   const newSession = page
     .locator("#sessions-heading")
     .locator("..")
@@ -116,20 +162,24 @@ try {
       "rgba(0, 0, 0, 0)",
     );
   await sessionsSection
-    .getByRole("button", { name: "Lecture 12" })
+    .getByRole("button", { name: "Lecture 12", exact: true })
     .dragTo(group.getByRole("button", { name: "Collapse Research" }));
-  await group.getByRole("button", { name: "Lecture 12" }).waitFor();
+  await group
+    .getByRole("button", { name: "Lecture 12", exact: true })
+    .waitFor();
   assert.equal(
     sessions.find((item) => item.id === "session-1").groupId,
     "group-1",
   );
   await group
-    .getByRole("button", { name: "Lecture 12" })
+    .getByRole("button", { name: "Lecture 12", exact: true })
     .dragTo(sessionsSection.getByRole("heading", { name: "Sessions" }));
-  await sessionsSection.getByRole("button", { name: "Lecture 12" }).waitFor();
+  await sessionsSection
+    .getByRole("button", { name: "Lecture 12", exact: true })
+    .waitFor();
   assert.equal(sessions.find((item) => item.id === "session-1").groupId, null);
   await sessionsSection
-    .getByRole("button", { name: "Lecture 12" })
+    .getByRole("button", { name: "Lecture 12", exact: true })
     .dragTo(group.getByRole("button", { name: "Collapse Research" }));
   await group.getByRole("button", { name: "Collapse Research" }).hover();
   assert.equal(
@@ -144,7 +194,9 @@ try {
     .getByRole("textbox", { name: "Session title" })
     .fill("Research meeting");
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
-  await group.getByRole("button", { name: "Research meeting" }).waitFor();
+  await group
+    .getByRole("button", { name: "Research meeting", exact: true })
+    .waitFor();
   assert.equal(
     sessions.find((item) => item.title === "Research meeting").groupId,
     "group-1",
@@ -153,12 +205,16 @@ try {
   await moveMenu.focus();
   await moveMenu.press("Enter");
   await group.getByRole("button", { name: "Move to Sessions" }).click();
-  await sessionsSection.getByRole("button", { name: "Lecture 12" }).waitFor();
+  await sessionsSection
+    .getByRole("button", { name: "Lecture 12", exact: true })
+    .waitFor();
   await sessionsSection.getByLabel("Session options for Lecture 12").click();
   await sessionsSection
     .getByRole("button", { name: "Move to Research" })
     .click();
-  await group.getByRole("button", { name: "Lecture 12" }).waitFor();
+  await group
+    .getByRole("button", { name: "Lecture 12", exact: true })
+    .waitFor();
   await page.screenshot({
     path: join(tmpdir(), "playback-sidebar-desktop.png"),
   });
@@ -183,9 +239,11 @@ try {
     .getByRole("dialog", { name: "Delete Research archive?" })
     .getByRole("button", { name: "Delete group" })
     .click();
-  await sessionsSection.getByRole("button", { name: "Lecture 12" }).waitFor();
   await sessionsSection
-    .getByRole("button", { name: "Research meeting" })
+    .getByRole("button", { name: "Lecture 12", exact: true })
+    .waitFor();
+  await sessionsSection
+    .getByRole("button", { name: "Research meeting", exact: true })
     .waitFor();
   assert.equal(groups.length, 0);
   assert.ok(sessions.every((item) => item.groupId === null));

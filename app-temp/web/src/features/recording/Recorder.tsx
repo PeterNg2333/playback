@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { useState } from "react";
 import { api } from "../../lib/backend/client";
-import { refreshWorkspace } from "../library/refreshWorkspace";
+import { refreshWorkspace } from "../workspace/refreshWorkspace";
 import { RecordStartDialog, type RecordChoice } from "./RecordStartDialog";
 import { Icon } from "../../components/Icon";
 import { IconButton } from "../../components/IconButton";
@@ -74,7 +74,7 @@ export function Recorder({ session }: { session: Session | null }) {
   function start(choice: RecordChoice) {
     setAsking(false);
     if (!session) return;
-    void record("start");
+    void record("start", choice.kind === "meeting");
     const saves: Promise<unknown>[] = [];
     if (choice.kind !== session.noteKind)
       saves.push(

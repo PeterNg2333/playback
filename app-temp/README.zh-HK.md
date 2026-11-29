@@ -71,9 +71,13 @@ npm.cmd --prefix app-temp/web run build
 
 Week 3 測試素材喺 `app-temp/data/test-audio/sampleAudio/`：`sampleAudio.m4a`（首 20 分鐘）、`transcript.txt`（全堂機器字幕）、`Tutorial.txt`。
 
+### Meeting Mode 即時分講者
+
+啟動本機 [分講者 worker](diarization-worker/README.md)，再用 `PLAYBACK_DIARIZATION=yes` 啟動 Playback。揀 **Meeting minutes** 錄音時，逐字稿會按音訊時間顯示講者標籤。按標籤可以改今場講者名、確認候選人，或者揀「Remember this voice for future meetings」。有分組嘅會議會喺所屬 Group 記住同尋找講者。按 Group 旁嘅齒輪，喺 **Speakers** tab 可以管理已記住嘅講者名稱。
+
 ## 已知限制
 
-- Linux container 只可以用 Browser 錄音；Browser 錄音只喺 offline fixture（Edge 假咪高峰、模擬螢幕分享）驗過，未經真 API／MongoDB、真分享系統聲或雲端驗收。兩種錄音都未做連續三小時實機測試。
+- Linux container 只可以用 Browser 錄音。本機已用公開錄音餵入瀏覽器咪高峰，經真 API／MongoDB 驗證 Meeting Mode 分講者。系統聲分享只用 offline fixture 驗過，雲端錄音同連續三小時實機錄音仍待驗證。
 - 廣東話逐字稿嘅繁體顯示用 Windows API（`LanguageSettings.CantoneseDisplay`），Linux 上會出錯，部署前要改。
 - ASR 唔係原生 streaming：灰字預覽係短音檔請求，會增加費用。
 - 自然課堂筆記質素、粵語準確度、三小時費用都未完整驗收；最新數字見 [POC 結果](../docs/poc-three-speed-notes-asr-context-2026-10-21.zh-HK.md)。

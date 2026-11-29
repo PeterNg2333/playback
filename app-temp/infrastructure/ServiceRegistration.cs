@@ -3,11 +3,13 @@ using Playback.Application.Activity;
 using Playback.Application.Ask;
 using Playback.Application.Notes;
 using Playback.Application.Recording;
+using Playback.Application.Speakers;
 using Playback.Application.Terms;
 using Playback.Application.Workspace;
 using Playback.Infrastructure.Activity;
 using Playback.Infrastructure.Audio;
 using Playback.Infrastructure.Audio.Asr;
+using Playback.Infrastructure.Audio.Diarization;
 using Playback.Infrastructure.Audio.Recording;
 using Playback.Infrastructure.Providers;
 using Playback.Infrastructure.Storage;
@@ -21,6 +23,10 @@ public static class ServiceRegistration
     public static IServiceCollection AddPlayback(this IServiceCollection services)
     {
         services.AddSingleton<PlaybackStore>();
+        services.AddSingleton<ISpeakerStore>(s => s.GetRequiredService<PlaybackStore>());
+        services.AddSingleton<IDiarizationModel, DiarizationWorkerClient>();
+        services.AddSingleton<SpeakerTracking>();
+        services.AddSingleton<SpeakerProfiles>();
         services.AddHostedService<StorageIndexWorker>();
         services.AddSingleton<IWorkspaceRepository>(s => s.GetRequiredService<PlaybackStore>());
         services.AddSingleton<WorkspaceCommands>();

@@ -1,7 +1,7 @@
 import { api } from "../../lib/backend/client";
 import { runAction } from "../../lib/store";
 import type { Session } from "../../lib/backend/schemas";
-import { refreshWorkspace } from "../library/refreshWorkspace";
+import { refreshWorkspace } from "../workspace/refreshWorkspace";
 
 // A session rerun: ASR over longer windows of the saved audio, then the notes updated or rebuilt.
 export type RerunInput = {

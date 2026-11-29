@@ -3,6 +3,7 @@ import { recordedRange } from "../../../lib/time";
 import type { CaptureStatus } from "../../../lib/backend/schemas";
 import { AudioSourceBadge } from "../../recording/AudioSourceBadge";
 import { RowLine, RowMeta, TimelineRow, rowSummaryStyle } from "./TimelineRow";
+import { SpeakerLabels } from "../speakers/SpeakerLabels";
 
 type ActiveSegment = NonNullable<CaptureStatus["activeSegments"]>[number];
 
@@ -10,9 +11,11 @@ type ActiveSegment = NonNullable<CaptureStatus["activeSegments"]>[number];
 export function LiveRow({
   segment,
   sessionCreatedAt,
+  speakerSessionId,
 }: {
   segment: ActiveSegment;
   sessionCreatedAt?: string;
+  speakerSessionId?: string;
 }) {
   const range = recordedRange(
     segment.recordedAt,
@@ -31,6 +34,8 @@ export function LiveRow({
     >
       <RowMeta>
         <AudioSourceBadge sourceId={segment.sourceId} />
+        {speakerSessionId && <SpeakerLabels sessionId={speakerSessionId} sourceId={segment.sourceId}
+          startMs={Math.max(segment.startMs, segment.endMs - 1_000)} endMs={segment.endMs} enabled live />}
         <span>Started {range.start}</span>
       </RowMeta>
       <RowLine>

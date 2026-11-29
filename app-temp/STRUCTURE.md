@@ -12,7 +12,7 @@ the release history. It renders without starting workspace queries or recording.
 | Folder | Holds | Start with |
 | --- | --- | --- |
 | `pages/` | Workspace layout and release notes | `PlaybackPage.tsx`, `ReleaseNotesPage.tsx` |
-| `features/library/` | Sessions and groups in the sidebar, which session is shown, reloading what the page shows | `LibrarySidebar.tsx`, `refreshWorkspace.ts` |
+| `features/workspace/` | Sessions and groups in the sidebar, the selected session, and Group and Session settings | `Sidebar.tsx`, `settings/SettingsDialog.tsx` |
 | `features/recording/` | Record/pause/stop with either recorder (this browser, or the API's Windows recorder), the recorder's status, the input level meter, audio waiting to upload | `Recorder.tsx`, `browserRecorder.ts` |
 | `features/transcript/` | The transcript timeline: its entries, virtual list, row kinds (`rows/`), ASR status and session settings, the session rerun dialog and its progress row | `TranscriptPanel.tsx`, `RerunDialog.tsx` |
 | `features/player/` | Playback of saved audio through one `<audio>` element | `useAudioPlayer.ts` |
@@ -31,7 +31,7 @@ the release history. It renders without starting workspace queries or recording.
 - Data read from the API lives in the TanStack Query cache (`lib/queryClient.ts`),
   keyed by session where it belongs to one: health (`lib/useHealth.ts`), recorder
   status (`recording/captureQuery.ts`, polled every 250 ms by `useCapture`), the
-  session list, groups and one session (`library/libraryQueries.ts`; the shown
+  session list, groups and one session (`workspace/queries.ts`; the shown
   session is re-read every 4 s by `useSelectedSession`), AI activity, saved
   conversations, note history, the AI flow and the edit log.
 - `lib/store.ts` holds browser-only UI state: which session is shown, view and

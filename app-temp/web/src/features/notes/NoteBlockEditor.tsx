@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Dialog, DialogActions, DialogButton } from "../../components/Dialog";
 import { api } from "../../lib/backend/client";
 import type { Session } from "../../lib/backend/schemas";
-import { refreshWorkspace } from "../library/refreshWorkspace";
+import { refreshWorkspace } from "../workspace/refreshWorkspace";
 import { runAction } from "../../lib/store";
 import { InstructionDialog } from "./InstructionDialog";
 

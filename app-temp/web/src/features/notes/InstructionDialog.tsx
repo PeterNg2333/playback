@@ -5,7 +5,7 @@ import {
   InstructionResultSchema,
   type Session,
 } from "../../lib/backend/schemas";
-import { refreshWorkspace } from "../library/refreshWorkspace";
+import { refreshWorkspace } from "../workspace/refreshWorkspace";
 
 // Tell the AI how to change the notes: for all unlocked notes, one topic, or one block (a comment on it).
 // The change applies directly; history keeps the previous version, and locked blocks are never touched.

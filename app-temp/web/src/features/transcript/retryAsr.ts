@@ -1,7 +1,7 @@
 import { api } from "../../lib/backend/client";
 import { runAction } from "../../lib/store";
 import type { Session } from "../../lib/backend/schemas";
-import { refreshWorkspace } from "../library/refreshWorkspace";
+import { refreshWorkspace } from "../workspace/refreshWorkspace";
 
 const CHUNKS_PER_REQUEST = 100;
 

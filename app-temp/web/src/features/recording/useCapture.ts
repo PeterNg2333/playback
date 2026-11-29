@@ -11,7 +11,7 @@ import {
   type RecorderKind,
   type Session,
 } from "../../lib/backend/schemas";
-import { refreshWorkspace } from "../library/refreshWorkspace";
+import { refreshWorkspace } from "../workspace/refreshWorkspace";
 import { browserRecorder, browserRecording } from "./browserRecorder";
 import { captureQuery } from "./captureQuery";
 
@@ -68,17 +68,17 @@ export function useCapture(session: Session | null) {
     if (error) showError(error);
   }, [errorUpdatedAt]);
 
-  async function browser(command: RecorderCommand) {
-    if (command === "start") await browserRecorder.start(session!, mode);
+  async function browser(command: RecorderCommand, meeting: boolean) {
+    if (command === "start") await browserRecorder.start(session!, mode, meeting);
     else await browserRecorder[command]();
     return browserRecorder.status() ?? idle;
   }
 
-  async function record(command: RecorderCommand) {
+  async function record(command: RecorderCommand, meeting = false) {
     if (command === "start" && !session) return;
     await runAction("capture", async () => {
       let status: CaptureStatus;
-      if (kind === "browser") status = await browser(command);
+      if (kind === "browser") status = await browser(command, meeting);
       else {
         if (command === "start" && !health?.recordingSourceSelection)
           throw new Error(
@@ -87,7 +87,7 @@ export function useCapture(session: Session | null) {
         status = await api.post(
           `/capture/${command}`,
           command === "start"
-            ? { sessionId: session!.id, sourceMode: mode }
+            ? { sessionId: session!.id, sourceMode: mode, meeting }
             : undefined,
           CaptureStatusSchema,
         );

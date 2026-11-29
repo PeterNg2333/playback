@@ -3,9 +3,9 @@ import type { DragEvent } from "react";
 import { Icon } from "../../components/Icon";
 import { MenuItem } from "../../components/Menu";
 import type { Group, SessionSummary } from "../../lib/backend/schemas";
-import { moveSession, openSession } from "./useLibrary";
+import { moveSession, openSession } from "./useWorkspace";
 import { usePlaybackStore } from "../../lib/store";
-import { RowMenu, SidebarRow } from "./SidebarControls";
+import { RowMenu, SidebarButton, SidebarRow } from "./SidebarControls";
 
 export function SessionItem({
   item,
@@ -14,6 +14,7 @@ export function SessionItem({
   onDragStart,
   onDragEnd,
   onDelete,
+  onSettings,
 }: {
   item: SessionSummary;
   currentId: string | undefined;
@@ -21,6 +22,7 @@ export function SessionItem({
   onDragStart: (event: DragEvent<HTMLButtonElement>, id: string) => void;
   onDragEnd: () => void;
   onDelete: (item: SessionSummary) => void;
+  onSettings: (item: SessionSummary) => void;
 }) {
   const busy = usePlaybackStore((state) => state.busy);
   return (
@@ -43,6 +45,15 @@ export function SessionItem({
         <Icon name="document" className="size-3.75 flex-none text-[#858fa1]" />
         <span className="min-w-0 truncate">{item.title}</span>
       </button>
+      <SidebarButton
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={`Session settings for ${item.title}`}
+        title="Session settings"
+        onClick={() => onSettings(item)}
+      >
+        <Icon name="settings" className="size-3.75" />
+      </SidebarButton>
       <RowMenu label={`Session options for ${item.title}`}>
         {(close) => (
           <>

@@ -5,8 +5,8 @@ import { useDismiss } from "../../components/Menu";
 import { useHealth } from "../../lib/useHealth";
 import { showError, usePlaybackStore } from "../../lib/store";
 import type { Session } from "../../lib/backend/schemas";
-import { refreshWorkspace } from "../library/refreshWorkspace";
-import { useLibrary } from "../library/useLibrary";
+import { refreshWorkspace } from "../workspace/refreshWorkspace";
+import { useWorkspace } from "../workspace/useWorkspace";
 import type { ChatConversations } from "./useChatConversations";
 import { ChatIconButton } from "./ChatControls";
 
@@ -21,7 +21,7 @@ export function ChatConversationMenu({
   onNewConversation: () => Promise<void>;
   onSelectConversation: (id: string) => Promise<void>;
 }) {
-  const { sessions, groups } = useLibrary();
+  const { sessions, groups } = useWorkspace();
   const health = useHealth();
   const busy = usePlaybackStore((state) => state.busy);
   const [open, setOpen] = useState(false);

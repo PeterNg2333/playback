@@ -2,8 +2,8 @@ import { queryClient } from "../../lib/queryClient";
 import { api } from "../../lib/backend/client";
 import { runAction } from "../../lib/store";
 import type { Session } from "../../lib/backend/schemas";
-import { sessionQuery } from "../library/libraryQueries";
-import { refreshWorkspace } from "../library/refreshWorkspace";
+import { sessionQuery } from "../workspace/queries";
+import { refreshWorkspace } from "../workspace/refreshWorkspace";
 
 // Per-session recognition and note languages, and transcript translation.
 

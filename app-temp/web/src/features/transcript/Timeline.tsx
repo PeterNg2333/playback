@@ -27,6 +27,8 @@ import { PassageRow } from "./rows/PassageRow";
 import { SilenceRow } from "./rows/SilenceRow";
 import { TranscriptRow } from "./rows/TranscriptRow";
 import { EmptyState } from "../../components/EmptyState";
+import { browserRecorder } from "../recording/browserRecorder";
+import { useNativeSpeakerUpdates } from "../../lib/backend/speakers";
 
 // While recording, the last minute of transcripts stays uncombined; older passages
 // settle in 30-second steps so a passage does not change while it is being read.
@@ -55,6 +57,8 @@ export function Timeline({
   const health = useHealth();
   const busy = usePlaybackStore((state) => state.busy);
   const capture = useCaptureStatus(timelineCapture);
+  useNativeSpeakerUpdates(session?.id ?? "", session?.noteKind === "meeting" && capture?.sessionId === session.id &&
+    capture.state === "recording" && !browserRecorder.active);
   const { playingKey, togglePlayback } = player;
   const captureSelection = () => captureTranscriptSelection(session);
   const askTerm = (candidate: TermCandidate, transcriptId?: string) =>
@@ -251,6 +255,7 @@ export function Timeline({
           key={`live-${entry.segment.sourceId}-${entry.segment.startMs}`}
           segment={entry.segment}
           sessionCreatedAt={session?.createdAt}
+          speakerSessionId={session?.noteKind === "meeting" ? session.id : undefined}
         />
       );
     if (entry.kind !== "silence" && entry.transcript)

@@ -21,6 +21,9 @@ try
         case ["--vad-sample", var folder]:
             SampleAudioChecks.Vad(folder);
             break;
+        case ["--speaker-replay", var wav]:
+            await SpeakerTrackingChecks.Replay(wav);
+            break;
         case ["--asr-compare"]:
             await AsrComparison.Run(live: false);
             break;
@@ -111,6 +114,7 @@ static async Task RunOffline(bool notesOnly)
     if (!notesOnly)
     {
         RecordingChecks.Run();
+        await SpeakerTrackingChecks.Run();
         await RecordingChecks.UploadedStreams();
         await AudioProjectionChecks.Run();
         await SessionDeletionChecks.Run();

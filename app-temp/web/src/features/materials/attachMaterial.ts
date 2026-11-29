@@ -1,7 +1,7 @@
 import { api } from "../../lib/backend/client";
 import { runAction, usePlaybackStore } from "../../lib/store";
 import type { Session } from "../../lib/backend/schemas";
-import { refreshWorkspace } from "../library/refreshWorkspace";
+import { refreshWorkspace } from "../workspace/refreshWorkspace";
 import { extractMaterialText, MATERIAL_ACCEPT } from "./extractText";
 
 // The note model reads the session's materials only up to this many characters in all (NoteWorkflow.MaxMaterialChars).

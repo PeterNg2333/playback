@@ -697,8 +697,24 @@ try {
     "microphone",
     "Recording must default to microphone only",
   );
-  await page.getByRole("button", { name: "Start recording" }).click();
-  assert.deepEqual(captureRequest, { sessionId: id, sourceMode: "microphone" });
+  await page
+    .getByRole("button", { name: "Start recording", exact: true })
+    .click();
+  const startRecording = page.getByRole("dialog", {
+    name: "What should the notes be?",
+  });
+  const started = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/api/capture/start",
+  );
+  await startRecording
+    .getByRole("button", { name: "Start recording", exact: true })
+    .click();
+  await started;
+  assert.deepEqual(captureRequest, {
+    sessionId: id,
+    sourceMode: "microphone",
+    meeting: false,
+  });
   assert.equal(
     await page.getByRole("combobox", { name: "Recording source" }).isDisabled(),
     true,
@@ -710,6 +726,9 @@ try {
   await page.getByLabel("Recording elapsed 01:01:01").waitFor();
   await page.getByRole("img", { name: "Audio signal quiet" }).waitFor();
   await page.getByText("Listening for sound").waitFor();
+  await page.locator("[data-transcript-scroller]").evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
   const placeholderStarted = Date.now();
   capture = {
     ...capture,

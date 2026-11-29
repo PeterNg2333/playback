@@ -5,13 +5,15 @@ using NAudio.Wave;
 using Playback.Domain.Audio;
 using Playback.Application.Activity;
 using Playback.Application.Recording;
+using Playback.Application.Speakers;
 using Playback.Infrastructure.Audio.Asr;
+using Playback.Infrastructure.Audio.Diarization;
 using Playback.Infrastructure.Audio.Vad;
 using Playback.Infrastructure.Storage;
 
 namespace Playback.Infrastructure.Audio.Recording;
 
-public sealed class WindowsAudioCaptureService(PlaybackStore store, AsrQueue asr, ILogger<WindowsAudioCaptureService> logger, IAsrAdapter adapter, AiActivity activity) : IAsyncDisposable, IRecordingControl
+public sealed class WindowsAudioCaptureService(PlaybackStore store, AsrQueue asr, ILogger<WindowsAudioCaptureService> logger, IAsrAdapter adapter, AiActivity activity, SpeakerTracking speakers) : IAsyncDisposable, IRecordingControl
 {
     // A WAV chunk closes after 8 s, or after 3 s once speech was heard and every source has been quiet for 0.7 s.
     public const int ChunkMilliseconds = 8_000;
@@ -51,7 +53,7 @@ public sealed class WindowsAudioCaptureService(PlaybackStore store, AsrQueue asr
                 .Select(group => (group.FirstOrDefault(segment => segment.InterimText is not null) ?? group.Last())
                     with { Streaming = group.Any(segment => segment.Streaming) }).ToArray(),
             recording?.SourceMode, ChunkMilliseconds,
-            retained.Select(source => source.Live?.Error).FirstOrDefault(error => error is not null),
+            retained.Select(source => source.Live?.Error ?? source.Speakers?.Error).FirstOrDefault(error => error is not null),
             visible?.Clock.ElapsedMilliseconds ?? 0, visible?.Id);
     }
 
@@ -68,7 +70,7 @@ public sealed class WindowsAudioCaptureService(PlaybackStore store, AsrQueue asr
         finally { transition.Release(); }
     }
 
-    public async Task<CaptureStatus> Start(string sessionId, string sourceMode = "microphone")
+    public async Task<CaptureStatus> Start(string sessionId, string sourceMode = "microphone", bool meeting = false)
     {
         if (!OperatingSystem.IsWindows()) throw new InvalidOperationException("Local capture currently requires Windows");
         if (!ChunkIdentity.IsSessionId(sessionId)) throw new InvalidOperationException("Invalid session ID");
@@ -82,7 +84,7 @@ public sealed class WindowsAudioCaptureService(PlaybackStore store, AsrQueue asr
             var session = await store.Session(sessionId) ?? throw new InvalidOperationException("Session not found");
             var offset = session.Chunks.Select(chunk => chunk.EndMs)
                 .Concat(Pending(sessionId).Select(chunk => chunk.EndMs)).DefaultIfEmpty().Max();
-            var recording = new Recording(sessionId, offset, sourceMode);
+            var recording = new Recording(sessionId, offset, sourceMode) { TrackSpeakers = meeting && speakers.Enabled };
             await store.SaveAudioStream(sessionId, recording.StreamId, closed: false);
 
             try
@@ -129,13 +131,16 @@ public sealed class WindowsAudioCaptureService(PlaybackStore store, AsrQueue asr
         WasapiRecorder? recorder = null;
         CaptureSource? source = null;
         LiveAsrSession? live = null;
+        LiveSpeakerCapture? speakerCapture = null;
         try
         {
             recorder = builder.Build();
             var sourceStartMs = recording.OffsetMs + recording.Clock.ElapsedMilliseconds;
             if (recording.AutoAsr) live = new LiveAsrSession(adapter, recording.SessionId, name,
                 sourceStartMs, () => store.SessionSettings(recording.SessionId), activity);
-            source = new CaptureSource(name, recorder, Path.Combine(root, recording.SessionId, name), recording, live, sourceStartMs);
+            if (recording.TrackSpeakers)
+                speakerCapture = new(speakers.Open(recording.SessionId, name, recording.StreamId), sourceStartMs);
+            source = new CaptureSource(name, recorder, Path.Combine(root, recording.SessionId, name), recording, live, speakerCapture, sourceStartMs);
             recorder.StartRecording();
             lock (recording.Sources) recording.Sources.Add(source);
             return null;
@@ -149,6 +154,7 @@ public sealed class WindowsAudioCaptureService(PlaybackStore store, AsrQueue asr
             }
             source?.Detector.Dispose();
             if (live is not null) await live.DisposeAsync();
+            if (speakerCapture is not null) await speakerCapture.DisposeAsync();
             logger.LogWarning(ex, "{Source} audio capture unavailable", name);
             return ex.Message;
         }
@@ -231,6 +237,7 @@ public sealed class WindowsAudioCaptureService(PlaybackStore store, AsrQueue asr
             catch (Exception ex) { recording.Error = $"{source.Name} close: {ex.Message}"; }
             source.Detector.Dispose();
             if (source.Live is not null) await source.Live.DisposeAsync();
+            if (source.Speakers is not null) await source.Speakers.DisposeAsync();
             if (source.Live is not null)
                 recording.RetainedSegments = recording.RetainedSegments.Concat(source.Live.Segments).TakeLast(48).ToArray();
         }
@@ -366,6 +373,7 @@ public sealed class WindowsAudioCaptureService(PlaybackStore store, AsrQueue asr
         public long OffsetMs { get; } = offsetMs;
         public long LastFinalizeAtMs { get; set; } = offsetMs;
         public bool AutoAsr => PlaybackEnvironment.AutomaticAsr;
+        public bool TrackSpeakers { get; init; }
         public Stopwatch Clock { get; } = Stopwatch.StartNew();
         public bool Paused { get; set; }
         public DateTime LastSoundAt { get; set; } = DateTime.UtcNow;
@@ -400,6 +408,7 @@ public sealed class WindowsAudioCaptureService(PlaybackStore store, AsrQueue asr
         public bool HasSpeech { get { lock (gate) return hasSound; } }
         public bool Quiet(long endMs) { lock (gate) return detector.QuietForMs(endMs) >= PauseMs; }
         public LiveAsrSession? Live { get; }
+        public LiveSpeakerCapture? Speakers { get; }
         public void Preview(long endMs) { lock (gate) Live?.Tick(endMs, hasSound); }
         public long Bytes => Interlocked.Read(ref bytes);
         public int Level => Volatile.Read(ref level);
@@ -413,11 +422,12 @@ public sealed class WindowsAudioCaptureService(PlaybackStore store, AsrQueue asr
                     : null;
         }
 
-        public CaptureSource(string name, WasapiRecorder recorder, string directory, Recording recording, LiveAsrSession? live, long sourceStartMs)
+        public CaptureSource(string name, WasapiRecorder recorder, string directory, Recording recording, LiveAsrSession? live, LiveSpeakerCapture? speakers, long sourceStartMs)
         {
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
             Name = name;
             Live = live;
+            Speakers = speakers;
             Recorder = recorder;
             this.directory = directory;
             this.recording = recording;
@@ -436,6 +446,7 @@ public sealed class WindowsAudioCaptureService(PlaybackStore store, AsrQueue asr
                         soundDetected = detector.Process(mono, format.SampleRate,
                             recording.OffsetMs + recording.Clock.ElapsedMilliseconds);
                     Live?.Feed(mono, format.SampleRate, soundDetected);
+                    Speakers?.Feed(mono, format.SampleRate);
                 }
                 catch (Exception ex) { recording.Error = $"{name} VAD stopped: {ex.Message}"; }
                 if (soundDetected)

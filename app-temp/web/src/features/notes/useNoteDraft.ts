@@ -4,7 +4,7 @@ import {
   SavedNoteVersionSchema,
   type Session,
 } from "../../lib/backend/schemas";
-import { refreshWorkspace } from "../library/refreshWorkspace";
+import { refreshWorkspace } from "../workspace/refreshWorkspace";
 
 type Draft = {
   sessionId: string | null;

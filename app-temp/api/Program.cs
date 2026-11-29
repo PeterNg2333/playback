@@ -30,6 +30,7 @@ app.UseRouting();
 if (!access.Enabled) app.UseCors();
 access.Use(app);
 if (access.Enabled) app.UseMiddleware<WorkspaceAccessMiddleware>();
+app.UseWebSockets();
 app.UseDefaultFiles();
 // The PDF reader's worker is a JavaScript module (.mjs), which the default type list may not name.
 var contentTypes = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
@@ -42,6 +43,7 @@ app.MapSessions();
 app.MapGroups();
 app.MapCapture();
 app.MapChunks();
+app.MapSpeakers();
 app.MapRerun();
 app.MapConcepts();
 app.MapNotes();

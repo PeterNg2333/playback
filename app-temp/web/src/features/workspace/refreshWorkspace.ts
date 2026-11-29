@@ -3,7 +3,7 @@ import { queryClient } from "../../lib/queryClient";
 import { healthQuery } from "../../lib/useHealth";
 import { usePlaybackStore } from "../../lib/store";
 import { captureQuery } from "../recording/captureQuery";
-import { groupsQuery, sessionListQuery, sessionQuery } from "./libraryQueries";
+import { groupsQuery, sessionListQuery, sessionQuery } from "./queries";
 
 const LAST_SESSION_KEY = "playback-session";
 

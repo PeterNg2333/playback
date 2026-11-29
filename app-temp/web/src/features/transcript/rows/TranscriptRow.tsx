@@ -18,6 +18,7 @@ import {
 } from "../../recording/AudioSourceBadge";
 import { Tag } from "../../../components/Tag";
 import { RowDetails, RowLine, RowMeta, TimelineRow } from "./TimelineRow";
+import { SpeakerLabels } from "../speakers/SpeakerLabels";
 
 export function TranscriptRow({
   transcript,
@@ -71,6 +72,8 @@ export function TranscriptRow({
     >
       <RowMeta>
         <AudioSourceBadge sourceId={transcript.sourceId} />
+        {session && <SpeakerLabels sessionId={session.id} sourceId={transcript.sourceId}
+          startMs={transcript.startMs} endMs={transcript.endMs} enabled={session.noteKind === "meeting"} />}
         <span>
           {range.start}–{range.end}
         </span>

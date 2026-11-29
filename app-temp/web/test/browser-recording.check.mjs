@@ -191,6 +191,13 @@ const chunks = () => writes.filter((write) => write.kind === "chunk");
 const streams = () => writes.filter((write) => write.kind === "stream");
 const recorder = page.getByTestId("recorder");
 const button = (name) => recorder.getByRole("button", { name, exact: true });
+const startRecording = async () => {
+  await button("Start recording").click();
+  await page
+    .getByRole("dialog", { name: "What should the notes be?" })
+    .getByRole("button", { name: "Start recording", exact: true })
+    .click();
+};
 
 try {
   await page.goto(url);
@@ -213,7 +220,7 @@ try {
 
   // Microphone: the first upload fails and is sent again; the live row shows while audio is recorded.
   upload = "fail-once";
-  await button("Start recording").click();
+  await startRecording();
   await recorder.getByRole("status").getByText("Recording").waitFor();
   await page.getByTestId("live-row").first().waitFor({ timeout: 10_000 });
   await until(() => chunks().length >= 2, "two microphone chunks");
@@ -293,7 +300,7 @@ try {
   // Offline: chunks wait in IndexedDB, survive a reload and go out in order, followed by Stop.
   upload = "offline";
   await page.waitForTimeout(500);
-  await button("Start recording").click();
+  await startRecording();
   await recorder.getByRole("status").getByText("Recording").waitFor();
   await until(
     () => attempts.length > microphoneChunks + 2,
@@ -336,7 +343,7 @@ try {
   await recorder
     .getByRole("combobox", { name: "Recording source" })
     .selectOption("system");
-  await button("Start recording").click();
+  await startRecording();
   await recorder.getByRole("status").getByText("Recording").waitFor();
   await until(
     () => chunks().some((write) => write.fields.sourceId === "system"),
@@ -359,7 +366,7 @@ try {
   // A share without audio does not start recording.
   const writesBefore = writes.length;
   await page.evaluate(() => (window.__share.audio = false));
-  await button("Start recording").click();
+  await startRecording();
   await page
     .getByRole("alert")
     .getByText(/no audio was shared/)

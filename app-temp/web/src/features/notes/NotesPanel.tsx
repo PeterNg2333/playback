@@ -3,7 +3,7 @@ import { Panel } from "../../components/layout/Panel";
 import { CitedMarkdown } from "../sources/CitedMarkdown";
 import { useHealth } from "../../lib/useHealth";
 import { askAboutTerm } from "../ask/askAbout";
-import { refreshWorkspace } from "../library/refreshWorkspace";
+import { refreshWorkspace } from "../workspace/refreshWorkspace";
 import { useNoteDraft } from "./useNoteDraft";
 import type { Evidence, Session } from "../../lib/backend/schemas";
 import { runAction, usePlaybackField, usePlaybackStore } from "../../lib/store";

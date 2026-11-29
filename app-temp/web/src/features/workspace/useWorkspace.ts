@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "../../lib/queryClient";
 import { useHealth } from "../../lib/useHealth";
 import { api } from "../../lib/backend/client";
+import { speakerKey } from "../../lib/backend/speakers";
 import { runAction, usePlaybackStore } from "../../lib/store";
 import {
   GroupNameSchema,
@@ -10,14 +11,14 @@ import {
   type Group,
   type SessionSummary,
 } from "../../lib/backend/schemas";
-import { groupsQuery, sessionListQuery } from "./libraryQueries";
+import { groupsQuery, sessionListQuery } from "./queries";
 import { refreshWorkspace } from "./refreshWorkspace";
 
 const noSessions: SessionSummary[] = [];
 const noGroups: Group[] = [];
 
 // The sessions and groups listed in the sidebar. They exist only while MongoDB is available.
-export function useLibrary() {
+export function useWorkspace() {
   const enabled = useHealth()?.mongo === true;
   const sessions =
     useQuery({ ...sessionListQuery, enabled }).data ?? noSessions;
@@ -35,6 +36,7 @@ export function openSession(id: string) {
 export function moveSession(id: string, groupId: string | null) {
   return runAction("group", async () => {
     await api.put("/sessions/" + id + "/group", { groupId });
+    void queryClient.invalidateQueries({ queryKey: speakerKey(id) });
     await refreshWorkspace(shownSessionId());
   });
 }
@@ -44,6 +46,7 @@ export async function deleteGroup(id: string) {
   let deleted = false;
   await runAction("group", async () => {
     await api.delete("/groups/" + id);
+    void queryClient.invalidateQueries({ queryKey: ["speakers"] });
     deleted = true;
     await refreshWorkspace(shownSessionId());
   });

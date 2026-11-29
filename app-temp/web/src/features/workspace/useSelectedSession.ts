@@ -4,7 +4,7 @@ import { queryClient } from "../../lib/queryClient";
 import { showError, usePlaybackStore } from "../../lib/store";
 import type { Session } from "../../lib/backend/schemas";
 import { useCaptureStatus } from "../recording/captureQuery";
-import { sessionQuery } from "./libraryQueries";
+import { sessionQuery } from "./queries";
 
 const SESSION_POLL_MS = 4000;
 
