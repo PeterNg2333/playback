@@ -1,9 +1,8 @@
 import {
   acceptSpeakerMessage,
+  refreshSpeakers,
   SpeakerMessage,
-  speakerKey,
 } from "../../lib/backend/speakers";
-import { queryClient } from "../../lib/queryClient";
 
 const RATE = 16_000;
 const HOP = RATE / 2;
@@ -17,6 +16,8 @@ class SpeakerStream {
   private reconnectDelay = 250;
   private closed = false;
   private nextSample: number;
+  private acknowledged: number;
+  private reconnected = false;
   private samples = new Int16Array(HOP);
   private count = 0;
   private phase = 0;
@@ -32,6 +33,7 @@ class SpeakerStream {
     private onStatus: (status: string | null) => void,
   ) {
     this.nextSample = Math.round((startMs * RATE) / 1000);
+    this.acknowledged = this.nextSample;
     this.connect();
   }
 
@@ -61,7 +63,8 @@ class SpeakerStream {
     window.clearTimeout(this.retry);
     if (this.socket?.readyState === WebSocket.OPEN && this.pending.length > 0) {
       this.retry = window.setTimeout(() => this.socket?.close(), 2500);
-    } else this.socket?.close();
+    } else if (this.socket?.readyState === WebSocket.CLOSED) this.refresh(0);
+    else this.socket?.close();
   }
 
   private send() {
@@ -79,6 +82,10 @@ class SpeakerStream {
         this.socket.close();
       else this.socket.send(packet);
     }
+  }
+
+  private refresh(after: number) {
+    void refreshSpeakers(this.sessionId, after).catch(() => undefined);
   }
 
   private connect() {
@@ -102,6 +109,10 @@ class SpeakerStream {
         this.reconnectDelay = 250;
         this.onStatus(null);
         acceptSpeakerMessage(this.sessionId, message);
+        // Labels saved while the connection was down were not sent here.
+        if (this.reconnected) this.refresh(this.acknowledged);
+        this.reconnected = false;
+        this.acknowledged = message.through;
         if (this.closed && this.pending.length === 0) socket.close();
       } catch {
         socket.close();
@@ -109,10 +120,8 @@ class SpeakerStream {
     };
     socket.onclose = () => {
       window.clearTimeout(this.retry);
-      void queryClient.invalidateQueries({
-        queryKey: speakerKey(this.sessionId),
-      });
-      if (this.closed) return;
+      if (this.closed) return this.refresh(0);
+      this.reconnected = true;
       this.onStatus("Speaker tracking reconnecting. Audio is still recording.");
       this.retry = window.setTimeout(() => this.connect(), this.reconnectDelay);
       this.reconnectDelay = Math.min(this.reconnectDelay * 2, 5000);

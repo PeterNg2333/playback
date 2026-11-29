@@ -38,6 +38,9 @@ try
         case ["--session-sync-store-check"]:
             await SessionSyncStoreChecks.Run();
             break;
+        case ["--speaker-store-check"]:
+            await SpeakerStoreChecks.Run();
+            break;
         case ["--legacy-note-patch-store-check"]:
             await LegacyNotePatchStoreChecks.Run();
             break;
@@ -49,6 +52,12 @@ try
             break;
         case ["--legacy-note-patch-rollback", var backup]:
             await LegacyNotePatch.Rollback(backup);
+            break;
+
+        // Speaker data left by an API version without speakers, on the same localhost database. A report unless --apply, which
+        // deletes the voice data of sessions that no longer exist and moves the voices of deleted groups to the ungrouped set.
+        case ["--speaker-repair", .. var options]:
+            await SpeakerRepairPatch.Run(options);
             break;
 
         // Paid providers. Each refuses to start without its opt-in variable; the Live/run-*.mjs scripts set it.

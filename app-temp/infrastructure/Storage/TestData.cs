@@ -24,6 +24,7 @@ public partial class PlaybackStore
         if (await Collection<SessionRecord>("sessions").CountDocumentsAsync(x => x.GroupId == id) != 0)
             throw new InvalidOperationException("Group still contains sessions");
         await Collection<GroupRecord>("groups").DeleteOneAsync(x => x.Id == id);
+        await UngroupProfiles(id);
     }
     public async Task AddSyntheticTranscript(string sessionId, string chunkId, string text)
     {

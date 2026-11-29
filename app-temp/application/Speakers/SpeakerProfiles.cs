@@ -11,8 +11,9 @@ public interface ISpeakerStore
     Task<IReadOnlyDictionary<string, string>> ProfileNames(string ownerId, string[] ids, CancellationToken ct);
     Task SaveSpeaker(SessionSpeaker speaker, CancellationToken ct);
     Task RenameSpeaker(string sessionId, string speakerId, string? name, string? profileId, CancellationToken ct);
-    Task<bool> RenameProfile(string ownerId, string groupId, string id, string name, CancellationToken ct);
-    Task SaveProfile(SpeakerProfile profile, CancellationToken ct);
+    Task<bool> RenameProfile(string ownerId, string? groupId, string id, string name, CancellationToken ct);
+    // Adds the profile, or replaces the samples of a saved one; its saved name changes only through RenameProfile.
+    Task SaveProfile(SpeakerProfile profile, string sessionId, CancellationToken ct);
     Task<SpeakerWindow?> Window(string id, CancellationToken ct);
     Task SaveWindow(SpeakerWindow window, CancellationToken ct);
     Task<IReadOnlyList<SpeakerWindow>> Windows(string sessionId, CancellationToken ct);
@@ -71,8 +72,12 @@ public sealed class SpeakerProfiles(ISpeakerStore store, SpeakerTracking trackin
         => (await store.Profiles(ownerId, groupId, ct)).OrderBy(profile => profile.Name, StringComparer.OrdinalIgnoreCase)
             .Select(profile => new GroupSpeaker(profile.Id, profile.Name)).ToArray();
 
-    public Task<bool> RenameGroupSpeaker(string ownerId, string groupId, string id, string name, CancellationToken ct)
-        => store.RenameProfile(ownerId, groupId, id, ValidateName(name), ct);
+    public async Task<bool> RenameGroupSpeaker(string ownerId, string groupId, string id, string name, CancellationToken ct)
+    {
+        name = ValidateName(name);
+        using var owner = await tracking.Lock(ownerId, profile: true, ct);
+        return await store.RenameProfile(ownerId, groupId, id, name, ct);
+    }
 
     public async Task<bool> Edit(string sessionId, string ownerId, string speakerId, string name, string? profileId,
         bool remember, CancellationToken ct)
@@ -84,23 +89,32 @@ public sealed class SpeakerProfiles(ISpeakerStore store, SpeakerTracking trackin
         var speaker = (await store.Speakers(sessionId, ct)).FirstOrDefault(s => s.Id == speakerId);
         if (speaker is null) return false;
         var groupId = await store.SessionGroup(sessionId, ct);
-        var requestedProfile = profileId ?? (remember ? speaker.ProfileId : null);
-        var profile = requestedProfile is null ? null : (await store.Profiles(ownerId, groupId, ct)).FirstOrDefault(p => p.Id == requestedProfile);
+        var profiles = await store.Profiles(ownerId, groupId, ct);
+        var ownId = $"{sessionId}-{speaker.Id}-{groupId ?? "ungrouped"}";
+        SpeakerProfile? Find(string? id) => id is null ? null : profiles.FirstOrDefault(p => p.Id == id);
+        var profile = profileId is not null ? Find(profileId) : remember ? Find(speaker.ProfileId) : null;
         if (profileId is not null && profile is null) return false;
+        // The meeting left this group and came back: the voice it remembered here is still the same profile.
+        var returned = remember && profile is null ? Find(ownId) : null;
+        profile ??= returned;
         if (remember || profile is not null)
         {
             if (speaker.Samples.Count == 0) throw new InvalidOperationException("More clear speech is needed to remember this speaker");
-            profile ??= new SpeakerProfile { Id = $"{sessionId}-{speaker.Id}-{groupId ?? "ungrouped"}", OwnerId = ownerId,
+            profile ??= new SpeakerProfile { Id = ownId, OwnerId = ownerId,
                 GroupId = groupId, Model = speaker.Model, Name = name };
             if (profile.Model != speaker.Model) throw new InvalidOperationException("This voice profile uses a different embedding model");
             foreach (var sample in speaker.Samples)
                 if (profile.Samples.All(existing => SpeakerVectors.Score(existing.Vector, sample) < .98f))
                     profile.Samples.Add(new(sessionId, speaker.Id, sample));
             if (profile.Samples.Count > 5) profile.Samples = profile.Samples.TakeLast(5).ToList();
-            await store.SaveProfile(profile, ct);
+            await store.SaveProfile(profile, sessionId, ct);
+            if (returned is not null && returned.Name != name && await store.RenameProfile(ownerId, groupId, returned.Id, name, ct))
+                returned.Name = name;
         }
-        var alias = profile?.Name == name ? null : name;
-        await store.RenameSpeaker(sessionId, speakerId, alias, profile?.Id ?? speaker.ProfileId, ct);
+        // Only a name that differs from the linked profile is an alias, so an unchanged name keeps following the profile.
+        var linkedId = profile?.Id ?? speaker.ProfileId;
+        var linkedName = profile?.Name ?? (linkedId is null ? null : (await store.ProfileNames(ownerId, [linkedId], ct)).GetValueOrDefault(linkedId));
+        await store.RenameSpeaker(sessionId, speakerId, linkedName == name ? null : name, linkedId, ct);
         return true;
     }
 

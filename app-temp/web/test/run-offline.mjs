@@ -13,6 +13,7 @@ const all = [
   "session-rerun",
   "transcript-recording",
   "browser-recording",
+  "speaker-labels",
   "notes-citations-chat",
   "notes-reading-sources",
   "note-tree",

@@ -13,6 +13,7 @@ import { AudioSourceBadge } from "../../recording/AudioSourceBadge";
 import { recordedRange } from "../../../lib/time";
 import { cleanAsrText } from "../asrStatus";
 import { RowMeta, TimelineRow } from "./TimelineRow";
+import { SpeakerLabels } from "../speakers/SpeakerLabels";
 
 export function PassageRow({
   entry,
@@ -58,6 +59,15 @@ export function PassageRow({
     >
       <RowMeta>
         <AudioSourceBadge sourceId={first.sourceId} />
+        {session && (
+          <SpeakerLabels
+            sessionId={session.id}
+            sourceId={first.sourceId}
+            startMs={first.startMs}
+            endMs={last.endMs}
+            enabled={session.noteKind === "meeting"}
+          />
+        )}
         <span>
           {from}–{through} · {entry.transcripts.length} original parts
         </span>

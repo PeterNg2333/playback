@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { create } from "zustand";
 import { useCallback } from "react";
 import type { RecorderKind, RecordingMode } from "./backend/schemas";
+import type { SpeakerLabel } from "./backend/speakers";
 
 // Browser-only UI state. Data read from the API lives in the TanStack Query cache.
 export type View = "notes" | "transcript";
@@ -38,6 +39,7 @@ type PlaybackState = {
   textDialogError: string;
   // Which rerun the dialog offers: the whole session (ASR and notes) or the notes only.
   rerunDialog: "session" | "notes" | null;
+  speakerDialog: { sessionId: string; speaker: SpeakerLabel } | null;
 };
 
 export const usePlaybackStore = create<PlaybackState>(() => ({
@@ -59,6 +61,7 @@ export const usePlaybackStore = create<PlaybackState>(() => ({
   textDialog: null,
   textDialogError: "",
   rerunDialog: null,
+  speakerDialog: null,
 }));
 
 // Keep each field subscription narrow while retaining React's functional setter shape.

@@ -53,7 +53,7 @@ public sealed class WindowsAudioCaptureService(PlaybackStore store, AsrQueue asr
                 .Select(group => (group.FirstOrDefault(segment => segment.InterimText is not null) ?? group.Last())
                     with { Streaming = group.Any(segment => segment.Streaming) }).ToArray(),
             recording?.SourceMode, ChunkMilliseconds,
-            retained.Select(source => source.Live?.Error ?? source.Speakers?.Error).FirstOrDefault(error => error is not null),
+            retained.Select(source => source.Live?.Error ?? (recording is null ? null : source.Speakers?.Error)).FirstOrDefault(error => error is not null),
             visible?.Clock.ElapsedMilliseconds ?? 0, visible?.Id);
     }
 
@@ -231,16 +231,18 @@ public sealed class WindowsAudioCaptureService(PlaybackStore store, AsrQueue asr
             try { source.Recorder.StopRecording(); }
             catch (Exception ex) { recording.Error = $"{source.Name} stop: {ex.Message}"; }
         }
+        var speakerCaptures = new List<Task>();
         foreach (var source in recording.Sources)
         {
             try { await source.Recorder.DisposeAsync(); }
             catch (Exception ex) { recording.Error = $"{source.Name} close: {ex.Message}"; }
             source.Detector.Dispose();
+            if (source.Speakers is not null) speakerCaptures.Add(source.Speakers.DisposeAsync().AsTask());
             if (source.Live is not null) await source.Live.DisposeAsync();
-            if (source.Speakers is not null) await source.Speakers.DisposeAsync();
             if (source.Live is not null)
                 recording.RetainedSegments = recording.RetainedSegments.Concat(source.Live.Segments).TakeLast(48).ToArray();
         }
+        await Task.WhenAll(speakerCaptures);
     }
 
     public async Task<CaptureStatus> Stop()
@@ -253,8 +255,9 @@ public sealed class WindowsAudioCaptureService(PlaybackStore store, AsrQueue asr
             var recording = active;
             recording.Cancel.Cancel();
             await recording.Pump;
-            await CloseSources(recording);
+            // Closing waits for previews and speaker labels; that wait is not recorded time.
             recording.Clock.Stop();
+            await CloseSources(recording);
             await FinalizeChunks(recording);
             await store.SaveAudioStream(recording.SessionId, recording.StreamId, closed: true);
             lastError = recording.Error;
@@ -433,7 +436,7 @@ public sealed class WindowsAudioCaptureService(PlaybackStore store, AsrQueue asr
             this.recording = recording;
             startMs = sourceStartMs;
             var format = recorder.WaveFormat;
-            recorder.DataAvailable += (buffer, _, _, _) =>
+            recorder.DataAvailable += (buffer, _, _, capturedAt) =>
             {
                 var observed = recording.OffsetMs + recording.Clock.ElapsedMilliseconds;
                 Interlocked.Exchange(ref observedThroughMs, observed);
@@ -446,7 +449,9 @@ public sealed class WindowsAudioCaptureService(PlaybackStore store, AsrQueue asr
                         soundDetected = detector.Process(mono, format.SampleRate,
                             recording.OffsetMs + recording.Clock.ElapsedMilliseconds);
                     Live?.Feed(mono, format.SampleRate, soundDetected);
-                    Speakers?.Feed(mono, format.SampleRate);
+                    // The device timestamp of the first sample, in 100 ns; some packets carry none.
+                    var ageMs = (Stopwatch.GetTimestamp() * 10_000_000d / Stopwatch.Frequency - capturedAt) / 10_000;
+                    Speakers?.Feed(mono, format.SampleRate, ageMs is >= 0 and < 5_000 ? Math.Max(sourceStartMs, observed - (long)ageMs) : null);
                 }
                 catch (Exception ex) { recording.Error = $"{name} VAD stopped: {ex.Message}"; }
                 if (soundDetected)

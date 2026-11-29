@@ -47,7 +47,7 @@ public static class SpeakersEndpoints
     }
 
     static async Task Live(string id, string sourceId, HttpContext http, PlaybackStore store, SpeakerTracking tracking,
-        SpeakerProfiles profiles, ILogger<SpeakerTracking> logger)
+        SpeakerProfiles profiles, IHostApplicationLifetime lifetime, ILogger<SpeakerTracking> logger)
     {
         await store.RequireSessionOwner(id);
         var recordingId = http.Request.Query["recording"].ToString();
@@ -58,8 +58,16 @@ public static class SpeakersEndpoints
             return;
         }
 
+        if (!await store.SessionExists(id, http.RequestAborted))
+        {
+            http.Response.StatusCode = 404;
+            return;
+        }
+
         using var socket = await http.WebSockets.AcceptWebSocketAsync();
-        var ct = http.RequestAborted;
+        // An open stream would otherwise hold up an API shutdown until the host gives up waiting.
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted, lifetime.ApplicationStopping);
+        var ct = stopping.Token;
         var stream = tracking.Open(id, sourceId, recordingId);
         var buffer = new byte[8 + SpeakerTracking.HopSamples * 2];
         var known = new HashSet<string>();

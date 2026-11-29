@@ -131,16 +131,11 @@ try {
     true,
   );
 
-  await sessionsSection
-    .getByRole("button", { name: "Session settings for Lecture 12" })
-    .click();
-  const sessionSettings = page.getByRole("dialog", {
-    name: "Session settings · Lecture 12",
-  });
-  await sessionSettings.waitFor();
-  assert.equal(await sessionSettings.getByRole("tab").count(), 0);
-  await sessionSettings.getByRole("button", { name: "Close dialog" }).click();
-  await sessionSettings.waitFor({ state: "hidden" });
+  assert.equal(
+    await page.getByRole("button", { name: /^Session settings/ }).count(),
+    0,
+    "A session row must not offer an empty settings dialog",
+  );
   const newSession = page
     .locator("#sessions-heading")
     .locator("..")

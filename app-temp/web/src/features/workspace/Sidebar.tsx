@@ -25,10 +25,6 @@ import { AiFlowDialog } from "../activity/AiFlowDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
 import { GroupSpeakers } from "./settings/GroupSpeakers";
 
-type Settings =
-  | { kind: "group"; item: Group }
-  | { kind: "session"; item: SessionSummary };
-
 export function Sidebar({ session }: { session: Session | null }) {
   const [navOpen, setNavOpen] = usePlaybackField("navOpen");
   const busy = usePlaybackStore((state) => state.busy);
@@ -37,7 +33,7 @@ export function Sidebar({ session }: { session: Session | null }) {
   const { sessions, groups } = useWorkspace();
   const disabled = !health?.mongo || !!busy;
   const [flowGroup, setFlowGroup] = useState<Group | null>(null);
-  const [settings, setSettings] = useState<Settings | null>(null);
+  const [settingsGroup, setSettingsGroup] = useState<Group | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -97,8 +93,6 @@ export function Sidebar({ session }: { session: Session | null }) {
   }
 
   const sessionProps = {
-    onSettings: (item: SessionSummary) =>
-      setSettings({ kind: "session", item }),
     onDelete: (item: SessionSummary) => {
       usePlaybackStore.setState({ error: "" });
       setSessionToDelete(item);
@@ -199,7 +193,7 @@ export function Sidebar({ session }: { session: Session | null }) {
                   aria-haspopup="dialog"
                   aria-label={`Group settings for ${group.name}`}
                   title="Group settings"
-                  onClick={() => setSettings({ kind: "group", item: group })}
+                  onClick={() => setSettingsGroup(group)}
                 >
                   <Icon name="settings" className="size-3.75" />
                 </SidebarButton>
@@ -287,26 +281,18 @@ export function Sidebar({ session }: { session: Session | null }) {
         )}
       </section>
 
-      {settings && (
+      {settingsGroup && (
         <SettingsDialog
-          key={`${settings.kind}:${settings.item.id}`}
-          title={
-            settings.kind === "group"
-              ? `Group settings · ${settings.item.name}`
-              : `Session settings · ${settings.item.title}`
-          }
-          tabs={
-            settings.kind === "group"
-              ? [
-                  {
-                    id: "speakers",
-                    label: "Speakers",
-                    content: <GroupSpeakers groupId={settings.item.id} />,
-                  },
-                ]
-              : []
-          }
-          onClose={() => setSettings(null)}
+          key={settingsGroup.id}
+          title={`Group settings · ${settingsGroup.name}`}
+          tabs={[
+            {
+              id: "speakers",
+              label: "Speakers",
+              content: <GroupSpeakers groupId={settingsGroup.id} />,
+            },
+          ]}
+          onClose={() => setSettingsGroup(null)}
         />
       )}
       <Dialog

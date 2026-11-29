@@ -19,6 +19,7 @@ import { Sidebar } from "../features/workspace/Sidebar";
 import { NotesPanel } from "../features/notes/NotesPanel";
 import { TranscriptPanel } from "../features/transcript/TranscriptPanel";
 import { RerunDialog } from "../features/transcript/RerunDialog";
+import { EditSpeakerDialog } from "../features/transcript/speakers/EditSpeakerDialog";
 import { AudioPlayerBar } from "../features/player/AudioPlayerBar";
 import { SignOutButton } from "../features/auth/SignOutButton";
 
@@ -155,6 +156,7 @@ export function PlaybackPage() {
         <ErrorToast message={error} onDismiss={() => setError("")} />
       )}
       <NameDialog />
+      <EditSpeakerDialog />
       <RerunDialog session={session} />
     </div>
   );

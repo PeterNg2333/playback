@@ -5,18 +5,22 @@ using Playback.Application.Speakers;
 namespace Playback.Infrastructure.Audio.Diarization;
 
 // Device callbacks write bounded PCM packets. Model or database failures never stop recording.
-internal sealed class LiveSpeakerCapture : IAsyncDisposable
+public sealed class LiveSpeakerCapture : IAsyncDisposable
 {
     readonly Channel<Packet> input = Channel.CreateBounded<Packet>(new BoundedChannelOptions(12)
     {
         SingleReader = true, SingleWriter = true, FullMode = BoundedChannelFullMode.DropOldest
     });
+    // Shorter differences are timestamp jitter, not missing audio.
+    const int GapSamples = SpeakerTracking.SampleRate / 5;
     readonly CancellationTokenSource cancel = new();
     readonly Task inference;
     byte[] block = new byte[SpeakerTracking.HopSamples * 2];
     int bytes, phase, count;
     long startSample;
     float sum;
+    int disposed;
+    volatile bool closing;
     string? error;
     public string? Error => Volatile.Read(ref error);
 
@@ -39,15 +43,24 @@ internal sealed class LiveSpeakerCapture : IAsyncDisposable
                     catch (Exception) when (!cancel.IsCancellationRequested)
                     {
                         Volatile.Write(ref error, "Speaker tracking unavailable. Audio is still recording.");
+                        if (closing) return;
                     }
                 }
             }
-            catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
+            catch (Exception) when (cancel.IsCancellationRequested) { }
         });
     }
 
-    public void Feed(ReadOnlySpan<float> mono, int inputRate)
+    // Windows sends no system audio while nothing plays: a packet captured later than the last one ended starts after the gap.
+    public void Feed(ReadOnlySpan<float> mono, int inputRate, long? capturedAtMs = null)
     {
+        if (capturedAtMs * SpeakerTracking.SampleRate / 1000 is { } at && at - startSample - bytes / 2 > GapSamples)
+        {
+            Send();
+            startSample = at;
+            phase = count = 0;
+            sum = 0;
+        }
         foreach (var sample in mono)
         {
             phase += SpeakerTracking.SampleRate;
@@ -60,22 +73,31 @@ internal sealed class LiveSpeakerCapture : IAsyncDisposable
                 phase -= inputRate;
                 BinaryPrimitives.WriteInt16LittleEndian(block.AsSpan(bytes), value);
                 bytes += 2;
-                if (bytes != block.Length) continue;
-                input.Writer.TryWrite(new(startSample, block));
-                startSample += bytes / 2;
-                block = new byte[block.Length];
-                bytes = 0;
+                if (bytes == block.Length) Send();
             }
             sum = 0;
             count = 0;
         }
     }
 
+    void Send()
+    {
+        if (bytes == 0) return;
+        input.Writer.TryWrite(new(startSample, bytes == block.Length ? block : block.AsSpan(0, bytes).ToArray()));
+        startSample += bytes / 2;
+        block = new byte[block.Length];
+        bytes = 0;
+    }
+
+    // Stop waits for this, so a worker that is already failing gets no time to finish the queue.
     public async ValueTask DisposeAsync()
     {
-        if (bytes > 0) input.Writer.TryWrite(new(startSample, block.AsSpan(0, bytes).ToArray()));
+        if (Interlocked.Exchange(ref disposed, 1) != 0) return;
+        closing = true;
+        Send();
         input.Writer.TryComplete();
-        cancel.CancelAfter(TimeSpan.FromSeconds(3));
+        if (Error is null) cancel.CancelAfter(TimeSpan.FromSeconds(3));
+        else cancel.Cancel();
         try { await inference; }
         finally { cancel.Dispose(); }
     }

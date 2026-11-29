@@ -59,7 +59,77 @@ static class SpeakerTrackingChecks
         store.Groups["meeting-b"] = "group-a";
         Require((await profiles.Labels("meeting-b", "owner-a", default)).Single().Candidates.Single().Id == groupSpeaker.Id,
             "Meetings in the same group must see the group's voice");
-        Console.WriteLine("Speaker checks passed: reconnect, rename, matching, group and owner isolation, and historical names after moving");
+
+        Require(await profiles.Edit("meeting-a", "owner-a", firstId, "Alice Chen", null, false, default) &&
+            await profiles.RenameGroupSpeaker("owner-a", "group-a", groupSpeaker.Id, "Alice C.", default), "Returning to the group name failed");
+        Require((await profiles.Labels("meeting-a", "owner-a", default)).Single(s => s.Id == firstId).Name == "Alice C.",
+            "Saving the group's own name must not stop later group renames");
+
+        Require(await profiles.Edit("meeting-b", "owner-a", newId, "Alice C.", groupSpeaker.Id, false, default), "Linking in the group failed");
+        store.AllSpeakers.Single(s => s.Id == newId).Samples.Add(Axis(9));
+        Require(await profiles.Edit("meeting-b", "owner-a", newId, "Alice C.", groupSpeaker.Id, false, default), "Adding a sample failed");
+        store.Groups["meeting-a"] = "group-b";
+        Require(await profiles.Edit("meeting-a", "owner-a", firstId, "Alice in B", null, true, default), "Remember in group B failed");
+        store.Groups["meeting-a"] = "group-a";
+        Require(await profiles.Edit("meeting-a", "owner-a", firstId, "Robert", null, true, default), "Remember after returning failed");
+        Require((await profiles.Labels("meeting-a", "owner-a", default)).Single(s => s.Id == firstId).Name == "Robert" &&
+            (await profiles.Group("owner-a", "group-a", default)).Single().Name == "Robert", "Remembering after a return must keep the typed name");
+        Require((await store.Profiles("owner-a", "group-a", default)).Single().Samples.Any(s => s.SessionId == "meeting-b"),
+            "Remembering after a return must keep other meetings' samples");
+        Require((await profiles.Group("owner-a", "group-b", default)).Single().Name == "Alice in B", "The other group's voice must not change");
+        await CaptureGap();
+        await CaptureClose();
+        Console.WriteLine("Speaker checks passed: reconnect, rename, matching, group and owner isolation, historical names after moving, unchanged names, remembering after a return, silent gaps in system audio, and closing beside a failing or stuck worker");
+    }
+
+    // System audio on Windows: no packets while nothing plays, some without a timestamp, and timestamps that jitter.
+    static async Task CaptureGap()
+    {
+        var store = new SpeakerMemory();
+        var capture = new LiveSpeakerCapture(new SpeakerTracking(store, new FixtureModel()).Open("meeting", "system", "capture"), 1_000);
+        void Second(long fromMs, int jitterMs)
+        {
+            for (var ms = 0; ms < 1_000; ms += 10)
+                capture.Feed(Enumerable.Repeat(.1f, 480).ToArray(), 48_000, ms % 50 == 10 ? null : fromMs + ms + (ms % 20 == 0 ? jitterMs : -jitterMs));
+        }
+        Second(3_000, 5);
+        Second(60_000, 40);
+        await capture.DisposeAsync();
+        var ends = store.AllWindows.Values.Select(w => w.EndSample * 1000 / 16_000).Order().ToArray();
+        Require(ends.Length is 4 or 5 && Math.Abs(ends[1] - 4_000) <= 50 && Math.Abs(ends[^1] - 61_000) <= 100 && ends.All(end => end is < 4_100 or > 60_000),
+            $"Silence must move later speech, not close the gap: {string.Join(", ", ends)}");
+    }
+
+    // Stop and Pause wait for these, so a worker that fails must not hold them and no failure may reach them.
+    static async Task CaptureClose()
+    {
+        async Task<(TimeSpan Took, string? Error)> Close(Func<CancellationToken, Task> worker)
+        {
+            var capture = new LiveSpeakerCapture(new SpeakerTracking(new SpeakerMemory(), new FailingModel(worker)).Open("meeting", "microphone", "capture"), 0);
+            for (var i = 0; i < 12; i++) capture.Feed(Enumerable.Repeat(.1f, 8000).ToArray(), 16000);
+            await Task.Delay(200);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            await capture.DisposeAsync();
+            await capture.DisposeAsync();
+            return (watch.Elapsed, capture.Error);
+        }
+        var calls = 0;
+        // As a closed port on Windows: every attempt takes about two seconds.
+        var failing = await Close(async ct => { await Task.Delay(calls++ == 0 ? 50 : 2000, ct); throw new HttpRequestException("refused"); });
+        Require(failing.Error is not null && failing.Took < TimeSpan.FromSeconds(1), $"A failing worker held Stop for {failing.Took}");
+        var firstFailure = await Close(async ct => { await Task.Delay(1000, ct); throw new HttpRequestException("refused"); });
+        Require(firstFailure.Took < TimeSpan.FromSeconds(2), $"The first failure during Stop did not end it: {firstFailure.Took}");
+        var stuck = await Close(ct => Task.Delay(Timeout.Infinite, ct));
+        Require(stuck.Took < TimeSpan.FromSeconds(4), $"A stuck worker held Stop for {stuck.Took}");
+        // Ends with a failure that is not a cancellation, after the capture gave up waiting.
+        await Close(async _ => { await Task.Delay(3500, CancellationToken.None); throw new HttpRequestException("reset"); });
+    }
+
+    static byte[] Axis(int index)
+    {
+        var vector = new float[512];
+        vector[index] = 1;
+        return SpeakerVectors.Encode(vector);
     }
 
     public static async Task Replay(string path)
@@ -120,8 +190,20 @@ static class SpeakerTrackingChecks
         }
     }
 
+    sealed class FailingModel(Func<CancellationToken, Task> run) : IDiarizationModel
+    {
+        public bool Enabled => true;
+        public async Task<DiarizationResult> Predict(byte[] pcm, CancellationToken ct)
+        {
+            await run(ct);
+            return new("fixture", []);
+        }
+    }
+
+    // Reads return copies and SaveProfile keeps a saved name, as MongoDB does.
     sealed class SpeakerMemory : ISpeakerStore
     {
+        static SpeakerProfile Copy(SpeakerProfile p) => new() { Id = p.Id, OwnerId = p.OwnerId, GroupId = p.GroupId, Name = p.Name, Model = p.Model, Samples = [.. p.Samples] };
         public List<SessionSpeaker> AllSpeakers { get; } = [];
         public Dictionary<string, SpeakerWindow> AllWindows { get; } = [];
         readonly Dictionary<string, SpeakerProfile> profiles = [];
@@ -130,7 +212,7 @@ static class SpeakerTrackingChecks
             => Task.FromResult<IReadOnlyList<SessionSpeaker>>(AllSpeakers.Where(s => s.SessionId == id).ToList());
         public Task<string?> SessionGroup(string sessionId, CancellationToken ct) => Task.FromResult<string?>(Groups.GetValueOrDefault(sessionId));
         public Task<IReadOnlyList<SpeakerProfile>> Profiles(string owner, string? groupId, CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<SpeakerProfile>>(profiles.Values.Where(p => p.OwnerId == owner && p.GroupId == groupId).ToList());
+            => Task.FromResult<IReadOnlyList<SpeakerProfile>>(profiles.Values.Where(p => p.OwnerId == owner && p.GroupId == groupId).Select(Copy).ToList());
         public Task<IReadOnlyDictionary<string, string>> ProfileNames(string owner, string[] ids, CancellationToken ct)
             => Task.FromResult<IReadOnlyDictionary<string, string>>(profiles.Values.Where(p => p.OwnerId == owner && ids.Contains(p.Id)).ToDictionary(p => p.Id, p => p.Name));
         public Task SaveSpeaker(SessionSpeaker speaker, CancellationToken ct)
@@ -145,12 +227,13 @@ static class SpeakerTrackingChecks
             speaker.ProfileId = profileId;
             return Task.CompletedTask;
         }
-        public Task SaveProfile(SpeakerProfile profile, CancellationToken ct)
+        public Task SaveProfile(SpeakerProfile profile, string sessionId, CancellationToken ct)
         {
-            profiles[profile.Id] = profile;
+            if (profiles.TryGetValue(profile.Id, out var saved)) saved.Samples = [.. profile.Samples];
+            else profiles[profile.Id] = Copy(profile);
             return Task.CompletedTask;
         }
-        public Task<bool> RenameProfile(string owner, string groupId, string id, string name, CancellationToken ct)
+        public Task<bool> RenameProfile(string owner, string? groupId, string id, string name, CancellationToken ct)
         {
             if (!profiles.TryGetValue(id, out var profile) || profile.OwnerId != owner || profile.GroupId != groupId)
                 return Task.FromResult(false);

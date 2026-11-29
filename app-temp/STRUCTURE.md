@@ -12,7 +12,7 @@ the release history. It renders without starting workspace queries or recording.
 | Folder | Holds | Start with |
 | --- | --- | --- |
 | `pages/` | Workspace layout and release notes | `PlaybackPage.tsx`, `ReleaseNotesPage.tsx` |
-| `features/workspace/` | Sessions and groups in the sidebar, the selected session, and Group and Session settings | `Sidebar.tsx`, `settings/SettingsDialog.tsx` |
+| `features/workspace/` | Sessions and groups in the sidebar, the selected session, and Group settings | `Sidebar.tsx`, `settings/SettingsDialog.tsx` |
 | `features/recording/` | Record/pause/stop with either recorder (this browser, or the API's Windows recorder), the recorder's status, the input level meter, audio waiting to upload | `Recorder.tsx`, `browserRecorder.ts` |
 | `features/transcript/` | The transcript timeline: its entries, virtual list, row kinds (`rows/`), ASR status and session settings, the session rerun dialog and its progress row | `TranscriptPanel.tsx`, `RerunDialog.tsx` |
 | `features/player/` | Playback of saved audio through one `<audio>` element | `useAudioPlayer.ts` |
@@ -137,7 +137,7 @@ the same question, because it decides whether a check may run now.
 | Folder | Needs | How to run |
 | --- | --- | --- |
 | `Offline/` | Nothing: in-memory HTTP and storage, no network, no database | `dotnet run` with no flag runs all of them; `--notes` runs the note and sync checks; `--sample-audio`, `--sample-audio-preview` and `--vad-sample` read the Week 3 sample, as does `long-lecture-check.py` |
-| `LocalMongo/` | MongoDB on localhost, database `playback_e2e` | `--conversation-check`, `--notes-store-check`, `--session-sync-store-check`, `--legacy-note-patch-store-check`; `api-integration.check.mjs` also needs the offline API on 5079 |
+| `LocalMongo/` | MongoDB on localhost, database `playback_e2e` | `--conversation-check`, `--notes-store-check`, `--session-sync-store-check`, `--speaker-store-check`, `--legacy-note-patch-store-check`; `api-integration.check.mjs` also needs the offline API on 5079 |
 | `Patches/` | MongoDB on localhost, `PLAYBACK_MONGO_DATABASE` (default `playback_prototype`) | `--legacy-note-patch [--apply] [--session <id>]` gives notes saved before 8dd747f block sources from their `Anchors`, one block per pre-tree topic, topics split from the headings of Markdown-only versions, and removes the placement-era alias markers (`[cite_T009]`) from blocks that cite their sources beside them, in history and in `note_heads.Current`; a dry run unless `--apply`, which first saves the originals under `data/backups/`; `--legacy-note-patch-rollback <file>` puts them back. `LegacyNotePatchChecks` (offline) and `--legacy-note-patch-store-check` cover it |
 | `Live/` | Paid providers and an explicit opt-in | `pnpm.cmd test:gemini-live`, `test:jev-live`, `test:asr-live`, `test:sample-audio-live`; `--asr-compare --live` |
 | `Validation/` | Writes evidence under `data/validation/runs/` | the `run-*`, `week3-*` and `validation-*` scripts and their flags; offline unless given `--live`. The `poc-*.mjs` scripts (Node, no build) are the 2026-10-21 proofs of concept for three-speed notes, ASR windows with context and graph-based note updates; they cache every reply under `data/validation/runs/2026-10-21-poc/` ([results](../docs/poc-three-speed-notes-asr-context-2026-10-21.zh-HK.md)). `three-speed-live.mjs` (`pnpm.cmd test:three-speed-live`, replacing the placement-era `week3-e2e`) is the live acceptance of three-speed notes: `ThreeSpeedLiveRun` replays the whole Week 3 captions into `playback_e2e` on a simulated clock and drives the product's `NoteWorkflow` with the real writer (jots, segments, Stop, a corrected line with `WritePending`, a locked block through `Rebuild`), recording every call in `ledger.jsonl` under a USD cap; offline it prints the saved `results.json`, `--live` pays only for phases without a saved result, `--finish` runs only Stop's outline and polish again on a copy of the notes before the record run's outline (its own ledger in `finish/`, US$0.05 cap by default), `--dry` uses the fixture model, `--browser` opens the session against an offline API ([results](../docs/three-speed-notes-live-2026-10-22.zh-HK.md)) |
@@ -181,6 +181,8 @@ names.
   continues the session, retry after a 503, pause/resume/Stop stream order, audio
   kept in IndexedDB across a reload, sharing stopped, a share without audio, the
   recorder choice.
+- `speaker-labels.check.mjs`: recording beside speaker tracking that is off, missing,
+  failing or reconnecting; labels on combined passages; the speaker editor.
 - `session-loading.check.mjs`: loading state; a failed read keeps the draft.
 - `session-rerun.check.mjs`: a rerun window shown once with its first pass, the Rerun dialog request, progress and Stop, Rebuild notes.
 - `three-speed-live.check.mjs` (not in `test:offline`; `three-speed-live.mjs --browser` runs it against the saved live session): topic tree, source chips, a jump to the cited row, phone width.

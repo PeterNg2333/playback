@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { z } from "zod";
 import { queryClient } from "../queryClient";
-import { api } from "./client";
+import { api, ApiError } from "./client";
 
 const SpeakerLabel = z.object({
   id: z.string(),
@@ -77,14 +77,38 @@ const useSpeakers = (id: string, enabled: boolean) =>
     staleTime: 30_000,
   });
 
+// Reads the windows saved after a sample and adds them to those already shown, so labels that arrive meanwhile stay.
+const refreshSpeakers = async (id: string, after = 0) => {
+  const update = await loadSpeakers(id, after);
+  queryClient.setQueryData<SpeakerSnapshot>(speakerKey(id), (previous) => {
+    if (!previous) return update;
+    const known = new Set(previous.windows.map((item) => item.id));
+    const named = new Set(update.speakers.map((item) => item.id));
+    return {
+      enabled: update.enabled,
+      speakers: [
+        ...update.speakers,
+        ...previous.speakers.filter((item) => !named.has(item.id)),
+      ],
+      windows: [
+        ...previous.windows,
+        ...update.windows.filter((item) => !known.has(item.id)),
+      ].sort((left, right) => left.endSample - right.endSample),
+    };
+  });
+  return update.enabled;
+};
+
+// While the API's Windows recorder runs. One answer is enough when speaker tracking is off or the API does not have it.
 const useNativeSpeakerUpdates = (id: string, enabled: boolean) => {
   useEffect(() => {
     if (!enabled) return;
+    const stop = () => window.clearInterval(timer);
     const timer = window.setInterval(() => {
       void queryClient
         .fetchQuery({
           queryKey: ["speaker-refresh", id],
-          queryFn: async () => {
+          queryFn: () => {
             const current = queryClient.getQueryData<SpeakerSnapshot>(
               speakerKey(id),
             );
@@ -93,26 +117,18 @@ const useNativeSpeakerUpdates = (id: string, enabled: boolean) => {
                 (end, item) => Math.max(end, item.endSample),
                 0,
               ) ?? 0;
-            const update = await loadSpeakers(id, Math.max(0, latest - 32000));
-            queryClient.setQueryData<SpeakerSnapshot>(
-              speakerKey(id),
-              (previous) => {
-                if (!previous) return update;
-                const known = new Set(previous.windows.map((item) => item.id));
-                const windows = [
-                  ...previous.windows,
-                  ...update.windows.filter((item) => !known.has(item.id)),
-                ].sort((left, right) => left.endSample - right.endSample);
-                return { ...update, windows };
-              },
-            );
-            return null;
+            return refreshSpeakers(id, Math.max(0, latest - 32000));
           },
         })
-        .catch(() => undefined);
+        .then((tracking) => {
+          if (!tracking) stop();
+        })
+        .catch((error) => {
+          if (error instanceof ApiError && error.status === 404) stop();
+        });
     }, 1000);
     return () => {
-      window.clearInterval(timer);
+      stop();
       void queryClient.invalidateQueries({ queryKey: speakerKey(id) });
     };
   }, [id, enabled]);
@@ -191,6 +207,7 @@ export {
   SpeakerMessage,
   acceptSpeakerMessage,
   editSpeaker,
+  refreshSpeakers,
   renameGroupSpeaker,
   speakerEnabled,
   speakerIdsInRange,
