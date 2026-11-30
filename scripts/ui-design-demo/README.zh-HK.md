@@ -10,7 +10,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\ui-design-demo\stu
 
 ## 先做的可行性判斷
 
-`../07-poc-roadmap/README.zh-HK.md` 已把三小時錄音的 durable chunk、補傳、ASR 吞吐、snapshot 恢復列為 UI 之前的驗證 gate。現有 `scripts/00`–`07` 只提供分開的離線 study；通過其自測不等於完成端到端 POC。這個 demo 因此只用寫死的虛構課堂資料。未來進入 `app-temp/` 的 .NET 10 + React + Vite prototype 時，先驗證本機錄音與恢復，再接這個資訊架構。
+`../07-poc-roadmap/README.zh-HK.md` 已把三小時錄音的 durable chunk、補傳、ASR 吞吐、snapshot 恢復列為 UI 之前的驗證 gate。現有 `scripts/00`–`07` 只提供分開的離線 study；通過其自測不等於完成端到端 POC。這個 demo 因此只用寫死的虛構課堂資料。未來進入 `app/` 的 .NET 10 + React + Vite prototype 時，先驗證本機錄音與恢復，再接這個資訊架構。
 
 `docs/scope-decision.zh-HK.md` 提出未來 MongoDB；現有 module 06 和 roadmap 採 PostgreSQL。這是資料持久化 POC 前需要定案的技術分歧，不影響此純前端 demo。
 

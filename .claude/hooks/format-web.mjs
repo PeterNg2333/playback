@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { extname, isAbsolute, relative, resolve } from "node:path";
 
 const formattable = new Set([".ts", ".tsx", ".mjs", ".js", ".css", ".json", ".html"]);
-const web = resolve(import.meta.dirname, "../../app-temp/web");
+const web = resolve(import.meta.dirname, "../../app/web");
 
 let raw = "";
 for await (const chunk of process.stdin) raw += chunk;

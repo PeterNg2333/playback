@@ -2,7 +2,7 @@
 
 ## Purpose and scope
 
-Help students and meeting participants retain roughly three hours of audio, follow live transcripts and notes, and verify what was said afterward. These are product outcomes, not a prescribed UI layout, backend architecture, or database schema. They are **targets, not claims that the current prototype has implemented or verified them**. See [prototype status](../app-temp/README.zh-HK.md) for current limitations.
+Help students and meeting participants retain roughly three hours of audio, follow live transcripts and notes, and verify what was said afterward. These are product outcomes, not a prescribed UI layout, backend architecture, or database schema. They are **targets, not claims that the current prototype has implemented or verified them**. See [prototype status](../app/README.zh-HK.md) for current limitations.
 
 ## Required behavior
 

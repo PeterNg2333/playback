@@ -4,7 +4,7 @@ Use this as the first message in a new Codex session at the repository root.
 
 ---
 
-Build the Playback prototype in `app-temp/`. This request explicitly authorizes work outside `scripts/` for this prototype. Read `AGENTS.md`, `docs/scope-decision.zh-HK.md`, the relevant `scripts/` spikes, and `scripts/ui-design-demo/index.html` before changing code. Preserve all existing uncommitted changes. The result should be a working local prototype with real audio and AI paths, not a production deployment.
+Build the Playback prototype in `app/`. This request explicitly authorizes work outside `scripts/` for this prototype. Read `AGENTS.md`, `docs/scope-decision.zh-HK.md`, the relevant `scripts/` spikes, and `scripts/ui-design-demo/index.html` before changing code. Preserve all existing uncommitted changes. The result should be a working local prototype with real audio and AI paths, not a production deployment.
 
 ## Product and UI
 

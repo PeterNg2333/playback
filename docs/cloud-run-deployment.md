@@ -14,7 +14,7 @@ From the repository root, with Docker Desktop running:
 
 ```powershell
 docker build --platform linux/amd64 -t playback:cloud-run .
-node app-temp/web/test/docker-deployment.check.mjs
+node app/web/test/docker-deployment.check.mjs
 ```
 
 The build downloads official Node/.NET images and package dependencies. The check
@@ -72,7 +72,7 @@ letters, numbers, dots, underscores or dashes. Because the password is shared,
 anyone who knows it can sign in as an existing username; this is demo separation,
 not private authentication between people who share that password.
 
-`app-temp/api/appsettings.json` sets `Storage:DataPath` to `/data` and
+`app/api/appsettings.json` sets `Storage:DataPath` to `/data` and
 `Storage:KeyPath` to `/data/keys`. Development config uses the existing local data
 folder. The database defaults to `playback_prototype`; session language and model
 settings remain in MongoDB. The image sets Production and port 8080; Cloud Run
@@ -90,7 +90,7 @@ from the Docker build context.
 
 ## Scripted Cloud Run setup
 
-`npm run deploy:cloud-run` runs [app-temp/deploy-cloud-run.mjs](../app-temp/deploy-cloud-run.mjs) with
+`npm run deploy:cloud-run` runs [app/deploy-cloud-run.mjs](../app/deploy-cloud-run.mjs) with
 the local gcloud login. It deploys project `peterngdev` in region `asia-east1`; edit the constants at the top of the
 script to change either. The run is billable and network-bound, and it does the following:
 
@@ -141,7 +141,7 @@ part of this implementation check.
 ## Audio storage
 
 Completed WAVs are files. Local Windows storage defaults to
-`app-temp/data/audio/<sessionId>/<sourceId>/<sequence>-<sha256>.wav`;
+`app/data/audio/<sessionId>/<sourceId>/<sequence>-<sha256>.wav`;
 Docker uses `/data/audio/<sessionId>/<sourceId>/<sequence>-<sha256>.wav`.
 MongoDB stores chunk metadata and session ownership, along with notes, transcripts,
 materials and chats. Windows capture also uses `data/local-capture` while sealing

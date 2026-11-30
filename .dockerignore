@@ -1,16 +1,16 @@
 # Only application sources enter the build context.
 **
-!app-temp/
-!app-temp/api/
-!app-temp/api/**
-!app-temp/domain/
-!app-temp/domain/**
-!app-temp/application/
-!app-temp/application/**
-!app-temp/infrastructure/
-!app-temp/infrastructure/**
-!app-temp/web/
-!app-temp/web/**
+!app/
+!app/api/
+!app/api/**
+!app/domain/
+!app/domain/**
+!app/application/
+!app/application/**
+!app/infrastructure/
+!app/infrastructure/**
+!app/web/
+!app/web/**
 **/bin/
 **/obj/
 **/node_modules/

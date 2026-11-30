@@ -56,9 +56,9 @@ nunit-*.xml
 .env
 
 # Local prototype recordings and Electron cache
-/app-temp/data/desktop/
-/app-temp/data/local-capture/
+/app/data/desktop/
+/app/data/local-capture/
 
 # Local browser screenshots and review artifacts
 /output/
-/app-temp/web/output/
+/app/web/output/

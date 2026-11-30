@@ -11,4 +11,4 @@
 | [research/](research/) | Diarization and document extraction options |
 | [history/](history/) | Dated validation results, phase reports, earlier plans, reviews and the old prototype README; kept as evidence, not current behavior |
 
-The prototype itself: [app-temp/README.zh-HK.md](../app-temp/README.zh-HK.md) (how to run, settings, limits) and [app-temp/STRUCTURE.md](../app-temp/STRUCTURE.md) (code layout and checks).
+The prototype itself: [app/README.zh-HK.md](../app/README.zh-HK.md) (how to run, settings, limits) and [app/STRUCTURE.md](../app/STRUCTURE.md) (code layout and checks).

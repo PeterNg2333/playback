@@ -2,7 +2,7 @@
 
 三個問題：(1) 唔再每 30 秒叫模型決定成份筆記嘅結構，改成「每分鐘 live jot → 每五分鐘寫一段 → 完場整理目錄」，筆記會唔會更好用、更平？(2) 將 ASR 改成較長窗口再加課程 glossary，術語會唔會認得準啲？(3) 逐字稿改咗或者要重寫筆記時，graph（lineage＋concept graph）可唔可以只更新受影響嘅部分？
 
-全部用 repo 嘅 Week 3 sample（`app-temp/data/test-audio/sampleAudio/`）。Docker／MongoDB 冇開，冇用 `app-temp/data/audio` 入面嘅真實錄音。結果唔係產品行為；app 本身冇改。
+全部用 repo 嘅 Week 3 sample（`app/data/test-audio/sampleAudio/`）。Docker／MongoDB 冇開，冇用 `app/data/audio` 入面嘅真實錄音。結果唔係產品行為；app 本身冇改。
 
 **決定（2026-10-21，使用者）**：筆記方向用三速筆記＋graph 更新（lineage 決定更新範圍，concept graph 用喺 regenerate／Ask），筆記模型用 Qwen3.8 Flash。實作待做，見 [下一個 session 清單](next-session-checklist.zh-HK.md)。App 實作之後嘅 live 驗收見 [2026-10-22 結果](three-speed-notes-live-2026-10-22.zh-HK.md)。
 
@@ -10,24 +10,24 @@
 
 | 檔案 | 做乜 |
 | --- | --- |
-| [`poc-lib.mjs`](../app-temp/checks/Validation/poc-lib.mjs) | Provider 呼叫（Vertex Express、OpenRouter chat／STT）、固定 endpoint、無 redirect、timeout、回應大小上限、預算上限；每個成功回覆按 request hash 存喺 run folder 嘅 `cache/`，重跑唔再收費 |
-| [`poc-notes-core.mjs`](../app-temp/checks/Validation/poc-notes-core.mjs) | 三速筆記嘅寫作部分：segment、outline、polish、concept graph、render（prompt 文字係 cache key 嘅一部分） |
-| [`poc-three-speed-notes.mjs`](../app-temp/checks/Validation/poc-three-speed-notes.mjs) | 三速筆記全堂，同 baseline 比較。`--model` 用 app 嘅 `PLAYBACK_NOTE_MODEL` 寫法 |
-| [`poc-asr-context.mjs`](../app-temp/checks/Validation/poc-asr-context.mjs) | 三段 90 秒音訊，Qwen3-ASR／Whisper 8 秒 vs 90 秒 vs 90 秒＋glossary prompt，Gemini audio 只作參考 |
-| [`poc-note-update.mjs`](../app-temp/checks/Validation/poc-note-update.mjs) | 由保存咗嘅三速筆記開始：ASR rerun 之後 graph 更新 vs 完整重建，同埋有／冇 concept graph 嘅 topic regenerate（要先跑過前兩個） |
+| [`poc-lib.mjs`](../app/checks/Validation/poc-lib.mjs) | Provider 呼叫（Vertex Express、OpenRouter chat／STT）、固定 endpoint、無 redirect、timeout、回應大小上限、預算上限；每個成功回覆按 request hash 存喺 run folder 嘅 `cache/`，重跑唔再收費 |
+| [`poc-notes-core.mjs`](../app/checks/Validation/poc-notes-core.mjs) | 三速筆記嘅寫作部分：segment、outline、polish、concept graph、render（prompt 文字係 cache key 嘅一部分） |
+| [`poc-three-speed-notes.mjs`](../app/checks/Validation/poc-three-speed-notes.mjs) | 三速筆記全堂，同 baseline 比較。`--model` 用 app 嘅 `PLAYBACK_NOTE_MODEL` 寫法 |
+| [`poc-asr-context.mjs`](../app/checks/Validation/poc-asr-context.mjs) | 三段 90 秒音訊，Qwen3-ASR／Whisper 8 秒 vs 90 秒 vs 90 秒＋glossary prompt，Gemini audio 只作參考 |
+| [`poc-note-update.mjs`](../app/checks/Validation/poc-note-update.mjs) | 由保存咗嘅三速筆記開始：ASR rerun 之後 graph 更新 vs 完整重建，同埋有／冇 concept graph 嘅 topic regenerate（要先跑過前兩個） |
 
 ```powershell
 # 預設 offline：只讀保存咗嘅回覆，缺少就停，唔會連網
-node --env-file-if-exists=.env app-temp/checks/Validation/poc-three-speed-notes.mjs --model openrouter:qwen/qwen3.8-flash@none
-node --env-file-if-exists=.env app-temp/checks/Validation/poc-asr-context.mjs
-node --env-file-if-exists=.env app-temp/checks/Validation/poc-note-update.mjs
+node --env-file-if-exists=.env app/checks/Validation/poc-three-speed-notes.mjs --model openrouter:qwen/qwen3.8-flash@none
+node --env-file-if-exists=.env app/checks/Validation/poc-asr-context.mjs
+node --env-file-if-exists=.env app/checks/Validation/poc-note-update.mjs
 # 付費重跑要明確 --live 同預算
-node --env-file-if-exists=.env app-temp/checks/Validation/poc-three-speed-notes.mjs --model openrouter:qwen/qwen3.8-flash@none --live --max-usd 0.2
-node --env-file-if-exists=.env app-temp/checks/Validation/poc-asr-context.mjs --live --max-usd 0.3
-node --env-file-if-exists=.env app-temp/checks/Validation/poc-note-update.mjs --live --max-usd 0.3
+node --env-file-if-exists=.env app/checks/Validation/poc-three-speed-notes.mjs --model openrouter:qwen/qwen3.8-flash@none --live --max-usd 0.2
+node --env-file-if-exists=.env app/checks/Validation/poc-asr-context.mjs --live --max-usd 0.3
+node --env-file-if-exists=.env app/checks/Validation/poc-note-update.mjs --live --max-usd 0.3
 ```
 
-證據喺 `app-temp/data/validation/runs/2026-10-21-poc/`（git ignore）：每個模型一個 `notes*/`（`notes.md`、`report.md`、`segments.json`、`outline.json`、`concept-graph.json`、`live-jots.md`、`calls.json`），`asr/`（WAV、`results.json`、`report.md`），`course-context.json`。
+證據喺 `app/data/validation/runs/2026-10-21-poc/`（git ignore）：每個模型一個 `notes*/`（`notes.md`、`report.md`、`segments.json`、`outline.json`、`concept-graph.json`、`live-jots.md`、`calls.json`），`asr/`（WAV、`results.json`、`report.md`），`course-context.json`。
 
 **三速筆記流程**（每個 call 前面都係同一段課程 context，方便 prefix cache）：
 
@@ -92,7 +92,7 @@ Qwen3-ASR 1.7B（OpenRouter 上只有 DeepInfra）同 Whisper Large V3（DeepInf
 
 ## 結果 C：用 graph 更新筆記（Qwen3.8 Flash）
 
-[`poc-note-update.mjs`](../app-temp/checks/Validation/poc-note-update.mjs) 由結果 A 保存咗嘅 Qwen3.8 筆記開始。Graph 有兩層：**lineage**（引用：source → block → topic）同 **concept graph**（segment pass 抽出嘅概念 ↔ 提及佢嘅 block）。三速筆記嘅共用部分抽咗去 [`poc-notes-core.mjs`](../app-temp/checks/Validation/poc-notes-core.mjs)。
+[`poc-note-update.mjs`](../app/checks/Validation/poc-note-update.mjs) 由結果 A 保存咗嘅 Qwen3.8 筆記開始。Graph 有兩層：**lineage**（引用：source → block → topic）同 **concept graph**（segment pass 抽出嘅概念 ↔ 提及佢嘅 block）。三速筆記嘅共用部分抽咗去 [`poc-notes-core.mjs`](../app/checks/Validation/poc-notes-core.mjs)。
 
 **情況 1：逐字稿要改。** 結果 B 嘅 Qwen3-ASR 90 秒 rerun（12:55、15:20、17:30）好似 Session rerun 咁取代 32 行字幕（變成 3 個新 source）。
 
