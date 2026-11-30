@@ -1,5 +1,22 @@
 const releases = [
   {
+    // Meeting speakers (65244de..7331048).
+    version: "v0.0.4",
+    title: "Speaker names in meetings",
+    changes: [
+      {
+        title: "See who is speaking",
+        detail:
+          "Meeting recordings can label each speaker in the transcript, and you can rename a speaker from their label. Labels need the speaker service, which is not part of the hosted site yet.",
+      },
+      {
+        title: "Remember voices across meetings",
+        detail:
+          "Remember a voice once and Playback can suggest it in later meetings. Rename it, choose which groups suggest it or forget it in Workspace settings.",
+      },
+    ],
+  },
+  {
     // Meeting minutes and Word export merge (203b009).
     version: "v0.0.3",
     title: "Meeting minutes and Word export",
