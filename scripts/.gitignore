@@ -2,4 +2,6 @@
 .nuget/
 data/
 *.user
+/checks/output/
+__pycache__/
 

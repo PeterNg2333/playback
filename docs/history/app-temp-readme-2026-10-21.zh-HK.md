@@ -5,7 +5,7 @@
 2026-10-20 Session rerun、lineage 及 concept graph（需重建並重啟 API）：
 - **Rerun session**（Transcript settings → Rerun session…）：將已保存嘅音訊按 capture stream 合成約 30／45／60／80 秒嘅段落重新辨識（過咗目標長度後喺停頓位切：提早封存嘅 chunk 或靜音 chunk；冇停頓就喺目標後 20 秒切；最長 90 秒），可揀模型。每段成為一個新 segment（`{session}-window-{hash}`），取代佢覆蓋嘅 chunk 列；原始 chunk 音訊、ID 不變，舊列保留作歷史，第一遍文字顯示喺列詳情。要先停止錄音及等待未完成 ASR；同一 session 一次一個 job，job 及每段狀態保存喺 `rerun_jobs`，API 重啟後由下一段繼續，失敗段最多試三次並保留第一遍。之後筆記可揀：**Update**（只修改引用咗被取代列嘅 block，沿用 `retranscribed` 修正路徑）、**Rebuild**（保留 locked block，其餘由整份逐字稿重寫，舊版本留喺 history）或 **Leave**。Notes 選單亦有 **Rebuild notes…**（只重寫筆記）。
 - **Lineage**：被取代嘅列記錄 `SupersededBy`。讀 session 時筆記 citation、anchor、coverage、術語來源都會映射到新 segment（`Lineage.Apply`），下一個筆記版本就會存新 ID，唔使每段寫一個版本；舊 Ask 答案打開引用時亦會跳去新 segment。`GET /api/sessions/{id}/lineage?node=…` 回傳 chunk → segment → block → topic、term → segment 嘅追溯圖。
-- **Concept graph（可選，LightRAG sidecar）**：見 [graph/README.zh-HK.md](../../app/graph/README.zh-HK.md)。開咗之後 Ask 先由概念圖揀段落，失敗或冇結果就用原本關鍵字檢索；佢唔參與決定邊啲筆記要更新。需要另行安裝 Python 套件，預設關閉。
+- **Concept graph（可選，LightRAG sidecar）**：見 [graph/README.zh-HK.md](../concept-graph.zh-HK.md)。開咗之後 Ask 先由概念圖揀段落，失敗或冇結果就用原本關鍵字檢索；佢唔參與決定邊啲筆記要更新。需要另行安裝 Python 套件，預設關閉。
 - Writer prompt 升為 `tree-notes-v18`：`retranscribed` 來源可能係取代咗幾個舊來源嘅較長段落。
 - 驗證：offline checks（`RerunChecks`、`ConceptGraphChecks` 及全部原有 checks）、Web build、`web/test/session-rerun.check.mjs` 通過。**未做 live 測試**：未量度較長段落是否真係提升準確度、費用及時間；concept graph sidecar 未安裝、未連過 Vertex。`transcript-recording.check.mjs` 喺 live-row 一段逾時（等待 `我哋 study FFT and frequency`）；暫時移走本輪所有 web 改動後結果一樣，屬於之前未完成嘅改動。
 
@@ -20,7 +20,7 @@
 
 2026-10-20 Wave 1：backend build／全部 offline checks、Web build／browser checks 通過；三分鐘真實錄音首 note 約 132 秒，未達 40 秒；placement schema 修正為 `tree-notes-v16`。長測有部分證據，Gemini 約 US$1.95 停止，不增加測試預算。完整 live acceptance 未全綠；詳見 [收尾與限制](phases/wave1-closeout.zh-HK.md)。下一步優先 cloud deployment／accounts。
 
-Code layout: [STRUCTURE.md](../../app/STRUCTURE.md).
+Code layout: [STRUCTURE.md](../architecture.md).
 
 2026-10-08 refactor update: Phases 0–5 and the main Phase 6 migration (`4bfcf84`) are committed. The preserved translation migration still needs explicit commit approval after automatic approval review rejected staging it. All 25 offline groups passed in the working tree and staged source, plus the three-hour virtual lecture (2,700 cited sources/45 fixture generations), repository transcript lookup, Edge/React fixtures and API publish. Original database/recordings and the active host were not modified. Phase 7 has an opt-in runner for isolated Mongo, authenticated browser/API restart and a retained paid/live sample; these integrated runs remain unexecuted pending opt-in. See [Phase 6](ddd-notes-audio-phase06-results.md) and [Phase 7](ddd-notes-audio-phase07-results.md). Older dated entries below describe earlier behavior/evidence.
 
@@ -44,11 +44,11 @@ Code layout: [STRUCTURE.md](../../app/STRUCTURE.md).
 
 2026-09-28 修復與驗收歷史見 [當時AI流程](ai-flow.zh-HK.md) 及本機 [validation索引](../../app/data/validation/index.md)；新note gate／section流程以2026-09-29驗收為準。下方2026-09-26／27資料是歷史結果，不能代替本輪驗收。沒有原生串流ASR或三小時實機穩定性承諾。
 
-每個 session 的 Transcript settings 現有三組獨立語言設定：ASR（Auto／混合、廣東話、普通話、英文）；Notes output（TC／SC／EN）；Translation target（廣東話繁體、TC、SC、EN，及原有日／韓語）。ASR 設定用於之後的辨識請求，已完成逐字稿不會重新上傳；廣東話模式以本機 Windows 字形轉換作繁體顯示，原始 ASR 文字保留。筆記設定用於下一次 AI revision，改語言後可按 Revise with AI；翻譯目標更改會重新排入翻譯佇列。設定保存到 session，重載後保留，不需清空資料庫。詳見 [ASR 語言設定](../../app/docs/asr-adapters.zh-HK.md#語言設定)。
+每個 session 的 Transcript settings 現有三組獨立語言設定：ASR（Auto／混合、廣東話、普通話、英文）；Notes output（TC／SC／EN）；Translation target（廣東話繁體、TC、SC、EN，及原有日／韓語）。ASR 設定用於之後的辨識請求，已完成逐字稿不會重新上傳；廣東話模式以本機 Windows 字形轉換作繁體顯示，原始 ASR 文字保留。筆記設定用於下一次 AI revision，改語言後可按 Revise with AI；翻譯目標更改會重新排入翻譯佇列。設定保存到 session，重載後保留，不需清空資料庫。詳見 [ASR 語言設定](../asr-adapters.zh-HK.md#語言設定)。
 
 2026-09-28：來源選單在 idle 時可選；舊 API 會明示重啟提示並阻止忽略所選來源的錄音。`dev` 亦檢查來源與 ASR adapter capability。筆記改用 presentation／lecture-note prompt，list、tree、diagram、table 和 code block 均按內容需要使用，不強制圖表，並要求移除舊 AI 筆記滲入的 `BASE VERSION` 標記。已保存版本不會自動改寫；下一次 Revise with AI 使用新 prompt。
 
-ASR 現經 adapter 呼叫：有非範例的 `OPENROUTER_API_KEY` 時預設 OpenRouter `qwen/qwen3-asr-1.7b`，否則保留 SenseVoice；亦可明確設 `PLAYBACK_ASR_PROVIDER`。兩者目前是 REST：錄音最多約 8 秒封存，約每 2 秒嘗試更新灰字預覽，正式稿完成後替換。Streaming adapter 的 PCM 接線已具備，但尚未有具體 realtime provider。設定可按 session 切換 Whisper V3／Turbo，以及「廣東話 + English」自動辨識、繁體顯示。預覽增加音訊請求費用；三款模型的短音訊 live 比較、raw/display 差異及局限已保存於 validation。詳見 [ASR adapters 研究](../../app/docs/asr-adapters.zh-HK.md)。下方較早測試紀錄並非新流程的實測。
+ASR 現經 adapter 呼叫：有非範例的 `OPENROUTER_API_KEY` 時預設 OpenRouter `qwen/qwen3-asr-1.7b`，否則保留 SenseVoice；亦可明確設 `PLAYBACK_ASR_PROVIDER`。兩者目前是 REST：錄音最多約 8 秒封存，約每 2 秒嘗試更新灰字預覽，正式稿完成後替換。Streaming adapter 的 PCM 接線已具備，但尚未有具體 realtime provider。設定可按 session 切換 Whisper V3／Turbo，以及「廣東話 + English」自動辨識、繁體顯示。預覽增加音訊請求費用；三款模型的短音訊 live 比較、raw/display 差異及局限已保存於 validation。詳見 [ASR adapters 研究](../asr-adapters.zh-HK.md)。下方較早測試紀錄並非新流程的實測。
 
 2026-10-18 筆記寫作重構（`tree-notes-v11`）：
 - **輸入格式**：模型先讀按時序排列、只會在尾部增加的完整講課稿，之後才讀現有筆記及今次要寫的來源。Jev 另用精簡輸入。

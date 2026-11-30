@@ -18,7 +18,7 @@
 
 ## 現階段決策
 
-- 先在本機完成 `scripts/` 可行性研究；暫不建立正式 client、API server 或雲端服務。之後在`app/` folder 做.net 10 + React + Vite 的 prototype，並驗證 desktop 與 mobile 的收音可行性。 (先以我個人能測試的環境為主，之後再找同學測試)
+- 先在本機完成可行性研究；暫不建立正式 client、API server 或雲端服務。之後在`app/` folder 做.net 10 + React + Vite 的 prototype，並驗證 desktop 與 mobile 的收音可行性。 (先以我個人能測試的環境為主，之後再找同學測試)
 - 未來產品的 Web UI 採 React + Vite；audio API 與 AI 處理採 .NET 10；資料庫方向改為 MongoDB（目前先local monogoDB，之後會用cloud monogodb altas + google bucket）。
 - Desktop client 以 Electron + TypeScript 為候選，支援 Windows 與 macOS；兩邊收音可行性仍待驗證。
 - 手機先做 UI；若要可靠錄約 3 小時及支援切 app／鎖屏，規劃 native mobile client。

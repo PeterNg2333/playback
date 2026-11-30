@@ -36,7 +36,7 @@ public static class PlaybackEnvironment
     public static bool AllowsAutomaticWork(string sessionId) =>
         !ValidationApi || Read("PLAYBACK_VALIDATION_SESSION") == sessionId;
 
-    // ENVIRONMENT=local: the Docker MongoDB on this machine (app/compose.yaml), whatever PLAYBACK_MONGO_URI says.
+    // ENVIRONMENT=local: the Docker MongoDB on this machine (scripts/dev/compose.yaml), whatever PLAYBACK_MONGO_URI says.
     // dev or prod: PLAYBACK_MONGO_URI, required. Unset: PLAYBACK_MONGO_URI, else the local default (scripts and checks).
     public const string LocalMongoUri = "mongodb://127.0.0.1:27017";
     public static string? Stage => Read("ENVIRONMENT")?.ToLowerInvariant() switch

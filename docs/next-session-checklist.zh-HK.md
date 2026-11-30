@@ -3,7 +3,7 @@
 目前 checkout：`main`，以 `9b92be0` 為本輪基底（原 local commits 保存在 backup branch）。2026-10-20 Wave 1 工作依使用者要求一併提交至本機 main；先看 [收尾與未達標項目](history/phases/wave1-closeout.zh-HK.md)。下一個 session 優先討論 cloud deployment／account issue，不自動開始 meeting profiles／FAQ。新增 paid tests 暫停，勿提高預算。
 
 常用指令：
-- Offline 檢查（唔上網）：`dotnet run --project app/checks`；只跑筆記：加 `-- --notes`
+- Offline 檢查（唔上網）：`dotnet run --project scripts/checks`；只跑筆記：加 `-- --notes`
 - Live 模型比較（會收費，要明確 opt-in）：`npm run test:note-models-live -- --models "<candidate>,…" --folder app/data/validation/runs/<名稱>`
 - Candidate 格式：`openrouter:qwen/qwen3.8-flash@none|batch+organize`、`vertex:gemini-3.5-flash-lite|batch+organize`
 
@@ -38,13 +38,13 @@
 
 ### D. 收尾
 - [ ] 開 PR：`feature/note-edit-operations` → `main`。
-- [x] `app/checks/output/`（檢查產生嘅 WAV）已加入 `.gitignore`。
+- [x] `scripts/checks/output/`（檢查產生嘅 WAV）已加入 `.gitignore`。
 
 ### E. 三速筆記＋graph 更新（2026-10-21 使用者決定）
 
 方向：live jot → 五分鐘 segment → final outline／polish，筆記模型 Qwen3.8 Flash；lineage 決定更新範圍，concept graph 用喺 regenerate／Ask。證據同數字見 [POC 結果](poc-three-speed-notes-asr-context-2026-10-21.zh-HK.md)。
 
-- [x] POC：Week 3 全堂三速筆記（Qwen3.8 US$0.099、160／165 分鐘有引用）、ASR 長窗口／glossary 比較、graph 更新 vs 完整重建（US$0.0037 vs US$0.053，其餘 11 個 topic 一字不改）、有／冇 concept graph 嘅 regenerate。Script 喺 `app/checks/Validation/poc-*.mjs`，預設 offline。
+- [x] POC：Week 3 全堂三速筆記（Qwen3.8 US$0.099、160／165 分鐘有引用）、ASR 長窗口／glossary 比較、graph 更新 vs 完整重建（US$0.0037 vs US$0.053，其餘 11 個 topic 一字不改）、有／冇 concept graph 嘅 regenerate。Script 喺 `scripts/checks/Validation/poc-*.mjs`，預設 offline。
 - [ ] 人手聽 `app/data/validation/runs/2026-10-21-poc/asr/w1.wav`–`w3.wav`（各 90 秒），確認 create file／query file 同術語計數。
 - [x] App：每分鐘 live jot，取代咗 30 秒 placement writer（`NoteWorkflow`，commit 2ccb53e）。
 - [x] App：每五分鐘 segment 寫 block、概念、辨識修正；Stop 後 outline＋每個大題 polish。沿用 NoteTree、citations、locked blocks、CAS 同 history。舊 placement／organizer、coverage、processing settings 已刪。
@@ -53,7 +53,7 @@
 - [x] Live 驗收（2026-10-22）：Week 3 全堂經 `NoteWorkflow`＋`playback_e2e`＋真 writer，US$0.164（錄音＋Stop US$0.108、改一行 US$0.0015、Rebuild US$0.055），161／165 分鐘有引用，Stop → outline 52 秒、全部完成 187 秒；改一行只重寫一個窗口、其餘 8 個大題一字不改；Rebuild 保留鎖定 block；網頁 chip 正常。可重用 check：`pnpm.cmd test:three-speed-live`（預設 offline）。[結果](three-speed-notes-live-2026-10-22.zh-HK.md)
 - [ ] Live 驗收發現：Qwen3.8 有時段性 429（今次約三成 call 由 GLM 寫，GLM 筆記質素未評）；「(?)」239 個（POC 63），多數喺 Windbg 指令同數字；Rebuild 逐個窗口寫要 15 分鐘，可以並行。
 - [x] 大題 polish 超時（live 驗收：14.6k 字嘅大題 Qwen 過咗 100 秒，Gemini fallback 又過唔到 guard，成個大題冇潤飾；Rebuild 亦有一個 polish 用咗 97 秒）：每個 polish call 最多 6,000 字筆記（Qwen 大約 3k output token、40–45 秒），長嘅大題喺 block 之間拆成長度相若嘅幾段，每段各自過 guard，失敗嗰段先保留 segment block。`ThreeSpeedNoteChecks` 覆蓋。代價：跨段嘅重複唔會合併。Live 複驗（`pnpm.cmd test:three-speed-live -- --finish`，同一份 Stop 前筆記嘅副本）：16 個 polish call 全部 16–41 秒、0 個到 deadline、0 個 fallback，15 個大題全部潤飾，Stop → 完成 157 秒，US$0.021。今次 outline 分咗 15 個較細嘅大題，只有一個大題拆成兩段，原本 32 個 block 嘅大題冇再出現。
-- [x] 舊筆記資料：data patch `--legacy-note-patch`（`app/checks/Patches/`），`Anchors` → block `SourceIds`，pre-tree 主題 → 一個 block；history 同 `note_heads.Current` 都改，舊欄位保留。2026-10-22 已套用喺本機 `playback_prototype`：781 個 notes＋9 個 heads（9 個 session），再跑一次 0 改動；API 睇 Lecture 5、Week 4、Week 3 全部 block 有來源。備份喺 `app/data/backups/`（mongodump＋JSONL 原文）。
+- [x] 舊筆記資料：data patch `--legacy-note-patch`（`scripts/checks/Patches/`），`Anchors` → block `SourceIds`，pre-tree 主題 → 一個 block；history 同 `note_heads.Current` 都改，舊欄位保留。2026-10-22 已套用喺本機 `playback_prototype`：781 個 notes＋9 個 heads（9 個 session），再跑一次 0 改動；API 睇 Lecture 5、Week 4、Week 3 全部 block 有來源。備份喺 `app/data/backups/`（mongodump＋JSONL 原文）。
 - [x] 第二輪（同日）：201 個只有 `Note.Markdown` 嘅 history 版本同 3 個 head（Test 1／3／4）按標題拆成 794＋12 個主題，來源由文中嘅逐字稿 ID 嚟；Lecture 5 嘅假引用（舊 writer 嘅 `T001…` alias 被寫成 `[cite_T009]`，或者 `[cite_new1]`）喺 87 個版本＋head 拎走 5,759＋106 個。104 個 alias 用 `ai_activity` 嘅 SourceIds 逐個核對過，佢哋嘅來源全部已經喺同一段嘅真引用入面。改咗 288 個 notes＋4 個 heads，再跑 0 改動；API 睇 Test 1／3／4、Lecture 5、Week 3 v1／v60／v145 全部 block 有來源。
 - [ ] Concept graph：node key 用 glossary 嘅 canonical term（POC 入面概念改個寫法就當咗消失）；唔用嚟決定更新範圍。
 - [ ] 課程 context：group＝course，glossary 由 slides 或上堂筆記建立、可以手改；辨識修正表要顯示同可以改（POC 有錯對應：`needle dock → NtCreateFile`）。

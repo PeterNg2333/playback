@@ -90,7 +90,7 @@ from the Docker build context.
 
 ## Scripted Cloud Run setup
 
-`npm run deploy:cloud-run` runs [app/deploy-cloud-run.mjs](../app/deploy-cloud-run.mjs) with
+`npm run deploy:cloud-run` runs [scripts/deploy/cloud-run.js](../scripts/deploy/cloud-run.js) with
 the local gcloud login. It deploys project `peterngdev` in region `asia-east1`; edit the constants at the top of the
 script to change either. The run is billable and network-bound, and it does the following:
 

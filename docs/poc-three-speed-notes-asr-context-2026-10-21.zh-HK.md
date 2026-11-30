@@ -10,21 +10,21 @@
 
 | 檔案 | 做乜 |
 | --- | --- |
-| [`poc-lib.mjs`](../app/checks/Validation/poc-lib.mjs) | Provider 呼叫（Vertex Express、OpenRouter chat／STT）、固定 endpoint、無 redirect、timeout、回應大小上限、預算上限；每個成功回覆按 request hash 存喺 run folder 嘅 `cache/`，重跑唔再收費 |
-| [`poc-notes-core.mjs`](../app/checks/Validation/poc-notes-core.mjs) | 三速筆記嘅寫作部分：segment、outline、polish、concept graph、render（prompt 文字係 cache key 嘅一部分） |
-| [`poc-three-speed-notes.mjs`](../app/checks/Validation/poc-three-speed-notes.mjs) | 三速筆記全堂，同 baseline 比較。`--model` 用 app 嘅 `PLAYBACK_NOTE_MODEL` 寫法 |
-| [`poc-asr-context.mjs`](../app/checks/Validation/poc-asr-context.mjs) | 三段 90 秒音訊，Qwen3-ASR／Whisper 8 秒 vs 90 秒 vs 90 秒＋glossary prompt，Gemini audio 只作參考 |
-| [`poc-note-update.mjs`](../app/checks/Validation/poc-note-update.mjs) | 由保存咗嘅三速筆記開始：ASR rerun 之後 graph 更新 vs 完整重建，同埋有／冇 concept graph 嘅 topic regenerate（要先跑過前兩個） |
+| [`poc-lib.mjs`](../scripts/checks/Validation/poc-lib.mjs) | Provider 呼叫（Vertex Express、OpenRouter chat／STT）、固定 endpoint、無 redirect、timeout、回應大小上限、預算上限；每個成功回覆按 request hash 存喺 run folder 嘅 `cache/`，重跑唔再收費 |
+| [`poc-notes-core.mjs`](../scripts/checks/Validation/poc-notes-core.mjs) | 三速筆記嘅寫作部分：segment、outline、polish、concept graph、render（prompt 文字係 cache key 嘅一部分） |
+| [`poc-three-speed-notes.mjs`](../scripts/checks/Validation/poc-three-speed-notes.mjs) | 三速筆記全堂，同 baseline 比較。`--model` 用 app 嘅 `PLAYBACK_NOTE_MODEL` 寫法 |
+| [`poc-asr-context.mjs`](../scripts/checks/Validation/poc-asr-context.mjs) | 三段 90 秒音訊，Qwen3-ASR／Whisper 8 秒 vs 90 秒 vs 90 秒＋glossary prompt，Gemini audio 只作參考 |
+| [`poc-note-update.mjs`](../scripts/checks/Validation/poc-note-update.mjs) | 由保存咗嘅三速筆記開始：ASR rerun 之後 graph 更新 vs 完整重建，同埋有／冇 concept graph 嘅 topic regenerate（要先跑過前兩個） |
 
 ```powershell
 # 預設 offline：只讀保存咗嘅回覆，缺少就停，唔會連網
-node --env-file-if-exists=.env app/checks/Validation/poc-three-speed-notes.mjs --model openrouter:qwen/qwen3.8-flash@none
-node --env-file-if-exists=.env app/checks/Validation/poc-asr-context.mjs
-node --env-file-if-exists=.env app/checks/Validation/poc-note-update.mjs
+node --env-file-if-exists=.env scripts/checks/Validation/poc-three-speed-notes.mjs --model openrouter:qwen/qwen3.8-flash@none
+node --env-file-if-exists=.env scripts/checks/Validation/poc-asr-context.mjs
+node --env-file-if-exists=.env scripts/checks/Validation/poc-note-update.mjs
 # 付費重跑要明確 --live 同預算
-node --env-file-if-exists=.env app/checks/Validation/poc-three-speed-notes.mjs --model openrouter:qwen/qwen3.8-flash@none --live --max-usd 0.2
-node --env-file-if-exists=.env app/checks/Validation/poc-asr-context.mjs --live --max-usd 0.3
-node --env-file-if-exists=.env app/checks/Validation/poc-note-update.mjs --live --max-usd 0.3
+node --env-file-if-exists=.env scripts/checks/Validation/poc-three-speed-notes.mjs --model openrouter:qwen/qwen3.8-flash@none --live --max-usd 0.2
+node --env-file-if-exists=.env scripts/checks/Validation/poc-asr-context.mjs --live --max-usd 0.3
+node --env-file-if-exists=.env scripts/checks/Validation/poc-note-update.mjs --live --max-usd 0.3
 ```
 
 證據喺 `app/data/validation/runs/2026-10-21-poc/`（git ignore）：每個模型一個 `notes*/`（`notes.md`、`report.md`、`segments.json`、`outline.json`、`concept-graph.json`、`live-jots.md`、`calls.json`），`asr/`（WAV、`results.json`、`report.md`），`course-context.json`。
@@ -92,7 +92,7 @@ Qwen3-ASR 1.7B（OpenRouter 上只有 DeepInfra）同 Whisper Large V3（DeepInf
 
 ## 結果 C：用 graph 更新筆記（Qwen3.8 Flash）
 
-[`poc-note-update.mjs`](../app/checks/Validation/poc-note-update.mjs) 由結果 A 保存咗嘅 Qwen3.8 筆記開始。Graph 有兩層：**lineage**（引用：source → block → topic）同 **concept graph**（segment pass 抽出嘅概念 ↔ 提及佢嘅 block）。三速筆記嘅共用部分抽咗去 [`poc-notes-core.mjs`](../app/checks/Validation/poc-notes-core.mjs)。
+[`poc-note-update.mjs`](../scripts/checks/Validation/poc-note-update.mjs) 由結果 A 保存咗嘅 Qwen3.8 筆記開始。Graph 有兩層：**lineage**（引用：source → block → topic）同 **concept graph**（segment pass 抽出嘅概念 ↔ 提及佢嘅 block）。三速筆記嘅共用部分抽咗去 [`poc-notes-core.mjs`](../scripts/checks/Validation/poc-notes-core.mjs)。
 
 **情況 1：逐字稿要改。** 結果 B 嘅 Qwen3-ASR 90 秒 rerun（12:55、15:20、17:30）好似 Session rerun 咁取代 32 行字幕（變成 3 個新 source）。
 
