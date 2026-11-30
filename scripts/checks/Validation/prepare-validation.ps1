@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$fixtures = Join-Path $PSScriptRoot '../../data/validation/fixtures'
+$fixtures = Join-Path $PSScriptRoot '../../../app/data/validation/fixtures'
 [IO.Directory]::CreateDirectory($fixtures) | Out-Null
 $cases = @(
   @{ id='cantonese'; voice='MSTTS_V110_zhHK_TracyM'; reference='佢哋同我哋唔係喺呢度上堂，而家我哋講緩存，記住保留廣東話口語。' },

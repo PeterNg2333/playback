@@ -201,7 +201,7 @@ checks/ (36 個平放檔)                     checks/
 - 筆記來源狀態（`"pending"`、`"deferred"`、`"completed"`……）與 transcript 的 `RecognitionStatus` 仍是字串，下一步可仿 `ChunkStatus`。
 - `Notes/NoteSections.cs`、`Db/SessionSync.cs`、`Activity/AiFlow.cs` 仍有超過 140 字的行；它們有離線 checks 覆蓋，可下一輪一行一句。
 - 沒有執行的 checks：三個 `LocalMongo/` check 與 `api-integration.check.mjs`（本機 MongoDB 沒有運行，起 container 需要你同意）；`Live/` 與 `Validation/` 的付費路徑。只確認了它們在缺 opt-in 或缺資料庫時於任何網絡請求之前停下。
-- `Validation/validation-asr.mjs` 以 `OpenRouterAsrClient.cs` 的內容 hash 作 fingerprint；檔案搬了且 namespace 一行改了，舊的保存結果會被視為未有。本機沒有 `data/validation/`，目前沒有影響。
+- 當時的 ASR 比較工具以 `OpenRouterAsrClient.cs` 的內容 hash 作 fingerprint；檔案搬了且 namespace 一行改了，舊的保存結果會被視為未有。該次核對的本機沒有 `data/validation/`，所以未受影響。
 - `docs/` 下有日期的驗收報告保留當時的路徑與指令，屬歷史紀錄。
 
 ## Slop inventory

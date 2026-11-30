@@ -4,8 +4,7 @@
 
 常用指令：
 - Offline 檢查（唔上網）：`dotnet run --project scripts/checks`；只跑筆記：加 `-- --notes`
-- Live 模型比較（會收費，要明確 opt-in）：`npm run test:note-models-live -- --models "<candidate>,…" --folder app/data/validation/runs/<名稱>`
-- Candidate 格式：`openrouter:qwen/qwen3.8-flash@none|batch+organize`、`vertex:gemini-3.5-flash-lite|batch+organize`
+- 當時嘅模型比較見[驗證記錄](history/note-model-comparison-2026-10-18.md)。
 
 ## 已完成
 

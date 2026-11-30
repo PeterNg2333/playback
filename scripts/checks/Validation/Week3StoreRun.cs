@@ -2,56 +2,11 @@ using System.Text.Json;
 using MongoDB.Driver;
 using Playback.Domain;
 using Playback.Domain.Models;
-using Playback.Application.Activity;
-using Playback.Infrastructure.Providers;
 using Playback.Infrastructure.Storage;
-using Playback.Infrastructure.Terms;
-using Microsoft.Extensions.Logging.Abstractions;
 
-// The Week 3 first hour in local MongoDB (playback_e2e): Seed imports the exact transcript text once and keeps
-// the session; Term ranks and explains one real term with Jev and Gemini (paid, PLAYBACK_WEEK3_LIVE=yes).
+// Import the exact Week 3 first-hour transcript once and keep the session in local MongoDB (playback_e2e).
 static class Week3StoreRun
 {
-    public static async Task Term(string folder) {
-        if (Environment.GetEnvironmentVariable("PLAYBACK_WEEK3_LIVE") != "yes") throw new InvalidOperationException("Explicit live opt-in required");
-        Environment.SetEnvironmentVariable("PLAYBACK_MONGO_URI", "mongodb://127.0.0.1:27017");
-        Environment.SetEnvironmentVariable("PLAYBACK_MONGO_DATABASE", "playback_e2e");
-        Environment.SetEnvironmentVariable("PLAYBACK_OFFLINE_TEST", "no");
-        Environment.SetEnvironmentVariable("PLAYBACK_AUTO_TERMS", "no");
-        using var saved = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(folder, "db-session.json")));
-        var id = saved.RootElement.GetProperty("id").GetString()!;
-        var store = new PlaybackStore(); var session = (await store.Session(id))!;
-        var termName = Environment.GetEnvironmentVariable("PLAYBACK_WEEK3_TERM") ?? "CPU";
-        if (termName is not ("CPU" or "Microsoft Symbol Server")) throw new InvalidOperationException("Unexpected validation term");
-        var candidate = session.Terms.First(x => x.Text.Equals(termName, StringComparison.Ordinal));
-        var activity = new AiActivity(store); using var transport = new JevTransport(); var classifier = new JevTermClassifier(transport);
-        var model = new GeminiLanguageModel();
-        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(3));
-        var record = await activity.Begin(id, "Jev ranking: " + candidate.Text, "typesafe", "discovery", candidate.TranscriptIds.Concat(candidate.MaterialIds));
-        activity.Context(record, "term-rank-v1", JsonSerializer.Serialize(JevTermClassifier.Questions), JevTermClassifier.State(candidate.Text, candidate.Context));
-        await activity.Start(record);
-        TermInsight? insight = null; string? error = null;
-        try {
-            var rank = await classifier.Rank(candidate.Text, deadline.Token, candidate.Context);
-            record.UsageJson = rank.Usage.GetRawText(); record.ProviderLatencyMs = rank.LatencyMs;
-            insight = await store.SaveTermRanking(id, candidate, rank, session.NoteLanguage);
-            await activity.End(record, "completed", $"Highlight={insight.Highlight}; explain probability={rank.JevProbability}", rank.Model);
-            if (!insight.Highlight) throw new InvalidOperationException("Real Jev did not select this technical term; no explanation forced");
-            await using var reviewer = new TermReviewAgent(store, classifier, model, NullLogger<TermReviewAgent>.Instance, activity);
-            insight = await reviewer.Explain(id, insight.Id, deadline.Token);
-        } catch (Exception ex) {
-            error = AiActivity.SafeError(ex);
-            if (record.Status is "queued" or "running") await activity.Fail(record, ex);
-        }
-        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true };
-        await File.WriteAllTextAsync(Path.Combine(folder, "term-result.json"), JsonSerializer.Serialize(new {
-            testedAt = DateTime.UtcNow, status = error is null ? "completed" : "failed", error, term = candidate.Text,
-            insight, records = (await activity.Read(id)).Where(x => x.Task.StartsWith("Jev ranking:") || x.Task.StartsWith("Term explanation:")).ToList(),
-            evidence = "Live Jev and Google Search through production providers and real MongoDB. No audio."
-        }, options));
-        Console.WriteLine($"Week 3 term validation: {(error is null ? "completed" : "failed")}; inspect saved usage and safe result.");
-        if (error is not null) Environment.ExitCode = 1;
-    }
     public static async Task Seed(string folder) {
         const string uri = "mongodb://127.0.0.1:27017";
         Environment.SetEnvironmentVariable("PLAYBACK_MONGO_URI", uri);

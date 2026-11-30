@@ -17,8 +17,9 @@ if (!process.env.GOOGLE_AI_STUDIO_API_KEY || !process.env.OPENROUTER_API_KEY)
 if (process.env.PLAYBACK_MONGO_URI && !/^mongodb:\/\/(?:127\.0\.0\.1|localhost):\d+\/?$/.test(process.env.PLAYBACK_MONGO_URI))
   throw new Error("The live test uses the localhost MongoDB only");
 
-const dll = (name) => path.join(app, name, "bin", "verification", "net10.0", `Playback.${name === "api" ? "Api" : "Checks"}.dll`);
-for (const name of ["api", "checks"]) if (!existsSync(dll(name))) throw new Error(`Build ${name} to bin/verification first`);
+const apiDll = path.join(app, "api", "bin", "verification", "net10.0", "Playback.Api.dll");
+const checksDll = path.join(root, "scripts", "checks", "bin", "verification", "net10.0", "Playback.Checks.dll");
+for (const binary of [apiDll, checksDll]) if (!existsSync(binary)) throw new Error(`Build the project to bin/verification first: ${binary}`);
 const python = path.join(app, "graph", ".venv", "Scripts", "python.exe");
 if (graph && !existsSync(python)) throw new Error("Install the concept graph sidecar first (docs/concept-graph.zh-HK.md)");
 const run = path.join(root, "output", "rerun-live", new Date().toISOString().replace(/[:.]/g, "-"));
@@ -67,12 +68,12 @@ delete base.PLAYBACK_VALIDATION_PORT;
 delete base.PLAYBACK_CONCEPT_GRAPH;
 
 function api(env) {
-  const child = spawn("dotnet", [dll("api"), "--webroot", path.join(app, "web", "dist")], { cwd: path.join(app, "api"), env, stdio: "inherit", windowsHide: true });
+  const child = spawn("dotnet", [apiDll, "--webroot", path.join(app, "web", "dist")], { cwd: path.join(app, "api"), env, stdio: "inherit", windowsHide: true });
   children.add(child);
   return child;
 }
 async function check(args, env) {
-  const child = spawn("dotnet", [dll("checks"), ...args], { cwd: root, env, stdio: "inherit", windowsHide: true });
+  const child = spawn("dotnet", [checksDll, ...args], { cwd: root, env, stdio: "inherit", windowsHide: true });
   children.add(child);
   const code = await new Promise((resolve) => child.once("exit", resolve));
   if (code !== 0) throw new Error(`Live check ${args[0]} failed (${code}); artifacts in ${run}`);

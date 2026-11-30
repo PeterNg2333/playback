@@ -46,7 +46,7 @@ node app-temp/checks/Validation/validation-report.mjs
 
 Replay 需要本機 Vite 5181 提供前端檔案；它攔截全部 API、封鎖外部 HTTPS，不依賴 live server。API integration/E2E 要以 `PLAYBACK_OFFLINE_TEST=yes`、`PLAYBACK_MONGO_DATABASE=playback_e2e`、`PLAYBACK_ASR_PROVIDER=openrouter`、`ASPNETCORE_ENVIRONMENT=Development` 啟動 API 5079 及 Vite 5174，再執行 `node app-temp/api/integration-check.mjs`、`node app-temp/web/test/api-mongo-e2e.check.mjs`。只有 E2E 自建測試 session 被清理，沒有清空 database。
 
-付費 runner 必須明確 `--live`；同一已保存結果（包含失敗）預設重用，`--refresh` 才重送：`validation-asr.mjs`、`validation-app.mjs`、`validation-live.mjs`、`validation-capture.mjs`。首次 fixture 可用 `prepare-validation.ps1`（Windows 安裝的 Cantonese/English TTS）及 checks 的 `--validation-fixtures` 產生。自然課堂人工對齊未完成，不把合成文稿叫做人手聽寫 ground truth。
+付費 runner 必須明確 `--live`；同一已保存結果（包含失敗）預設重用，`--refresh` 才重送：`validation-app.mjs`、`validation-live.mjs`、`validation-capture.mjs`。本輪 ASR 結果已保存，現行比較指令見 [ASR adapters](../asr-adapters.zh-HK.md)。首次 fixture 可用 `prepare-validation.ps1`（Windows 安裝的 Cantonese/English TTS）及 checks 的 `--validation-fixtures` 產生。自然課堂人工對齊未完成，不把合成文稿叫做人手聽寫 ground truth。
 
 日常 API health 現包含 build MVID、executable、啟動時間及 capabilities。此次交接載入 `bin/current/net10.0/Playback.Api.dll`，已正常停止舊 paused recording，原始資料保留；逐 session 核實沒有待送舊 ASR 後，已啟用正常自動重試及 recovery，新錄音自動化正常。一般 `npm.cmd run dev` 亦使用正常 recovery 設定。
 
