@@ -91,7 +91,7 @@ const exists = gcloud(["run", "services", "describe", service, `--region=${regio
 gcloud(["run", "deploy", service, `--image=${image}`, `--region=${region}`, `--service-account=${account}`,
   "--allow-unauthenticated", "--no-cpu-throttling", "--min-instances=0", "--max-instances=1", "--cpu=1",
   "--memory=1Gi", "--timeout=300", `--update-env-vars=${env.join(",")}`, `--update-secrets=${secrets.join(",")}`,
-  ...(exists ? [] : [`--add-volume=name=data,type=cloud-storage,bucket=${bucket},mount-options="uid=1654;gid=1654"`,
+  ...(exists ? [] : [`--add-volume=name=data,type=cloud-storage,bucket=${bucket},mount-options="uid=1654;gid=1654;metadata-cache-ttl-secs=-1"`,
     "--add-volume-mount=volume=data,mount-path=/data"])], { show: true });
 
 // Cloud Run's front end answers /healthz itself, so the app is probed through /api/health: 401 means it is serving.
