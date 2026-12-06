@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { queryClient } from "../../lib/queryClient";
+import { poll, queryClient } from "../../lib/queryClient";
 import { useHealth } from "../../lib/useHealth";
 import { api } from "../../lib/backend/client";
 import { runAction, showError, usePlaybackStore } from "../../lib/store";
@@ -38,7 +38,7 @@ export function recorderKinds(health: Health | null): RecorderKind[] {
 export function useCapture(session: Session | null) {
   const { data, dataUpdatedAt, error, errorUpdatedAt } = useQuery({
     ...captureQuery,
-    refetchInterval: STATUS_POLL_MS,
+    ...poll(STATUS_POLL_MS),
   });
   const health = useHealth();
   const recordingMode = usePlaybackStore((state) => state.recordingMode);

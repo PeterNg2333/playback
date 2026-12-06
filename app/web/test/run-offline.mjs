@@ -11,6 +11,7 @@ const all = [
   "library-sidebar",
   "session-loading",
   "session-rerun",
+  "usage-limit",
   "transcript-recording",
   "browser-recording",
   "speaker-labels",

@@ -34,6 +34,13 @@ the release history. It renders without starting workspace queries or recording.
   session list, groups and one session (`workspace/queries.ts`; the shown
   session is re-read every 4 s by `useSelectedSession`), AI activity, saved
   conversations, note history, the AI flow and the edit log.
+- Polls (`poll()` in `lib/queryClient.ts`) run only while the page counts as
+  focused: the tab is visible and automatic updates are not paused. Hiding the
+  tab stops every poll; showing it re-reads each once. Each poll keeps the
+  Cloud Run instance awake, so `usage/usageLimit.ts` asks "仲用緊？" four hours
+  after the app opened or was last confirmed and, without an answer within an
+  hour, pauses every poll until Resume. Writes are never blocked, and the
+  browser recorder uploads on its own timers, so recording continues.
 - `lib/store.ts` holds browser-only UI state: which session is shown, view and
   panel toggles, the question being typed and its selected passage, `busy` and
   the page error. `runAction` marks a user action busy and shows its error.
@@ -184,6 +191,9 @@ names.
 - `speaker-labels.check.mjs`: recording beside speaker tracking that is off, missing,
   failing or reconnecting; labels on combined passages; the speaker editor.
 - `session-loading.check.mjs`: loading state; a failed read keeps the draft.
+- `usage-limit.check.mjs`: with a fake clock, a hidden tab reads nothing and
+  re-reads when shown; the four-hour question, Keep using, a pause after an
+  unanswered hour that showing the tab cannot undo, and Resume refetching at once.
 - `session-rerun.check.mjs`: a rerun window shown once with its first pass, the Rerun dialog request, progress and Stop, Rebuild notes.
 - `three-speed-live.check.mjs` (not in `test:offline`; `three-speed-live.mjs --browser` runs it against the saved live session): topic tree, source chips, a jump to the cited row, phone width.
 - `notes-citations-chat.check.mjs`: citations, diagrams, topic tree, saved
