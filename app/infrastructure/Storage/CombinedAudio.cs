@@ -25,10 +25,12 @@ public partial class PlaybackStore
         var path = new WavCombinedAudioFiles(audioRoot, _ => Task.FromResult<string?>(null)).PathFor(sessionId, item.Id);
         return File.Exists(path) ? path : null;
     }
+    // Lives as long as the store (a singleton), unlike the file adapter each rebuild creates.
+    readonly CombinedAudioFileCache combinedAudioFileCache = new();
     public async Task RebuildCombinedAudio(string id, CancellationToken ct)
     {
-        var workflow = new CombinedAudioWorkflow(new CombinedRepository(this), new WavCombinedAudioFiles(audioRoot,
-            key => Task.FromResult(ChunkAudioPath(key))));
+        var files = new WavCombinedAudioFiles(audioRoot, key => Task.FromResult(ChunkAudioPath(key)));
+        var workflow = new CombinedAudioWorkflow(new CombinedRepository(this), new CachedCombinedAudioFiles(files, combinedAudioFileCache));
         await workflow.Run(id, AudioPolicy.CombineQuiet, AudioPolicy.MaxCombinedSeconds,
             "quiet-v1:" + AudioPolicy.MaxCombinedSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture), ct);
     }
