@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ActivitySchema, type Activity } from "../../lib/backend/schemas";
 import { api } from "../../lib/backend/client";
+import { poll } from "../../lib/queryClient";
 
 const ACTIVITY_POLL_MS = 700;
 const ACTIVITY_TIMEOUT_MS = 30_000;
@@ -28,7 +29,7 @@ export function useActivity(
         },
       ),
     enabled: !!sessionId && enabled,
-    refetchInterval: ACTIVITY_POLL_MS,
+    ...poll(ACTIVITY_POLL_MS),
   });
   if (!sessionId || !enabled) return { items: noActivity };
   return { items: data ?? noActivity, error: error?.message };

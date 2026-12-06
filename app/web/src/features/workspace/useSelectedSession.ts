@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { queryClient } from "../../lib/queryClient";
+import { poll, queryClient } from "../../lib/queryClient";
 import { showError, usePlaybackStore } from "../../lib/store";
 import type { Session } from "../../lib/backend/schemas";
 import { useCaptureStatus } from "../recording/captureQuery";
@@ -15,7 +15,7 @@ export function useSelectedSession(): Session | null {
   const { data, error, errorUpdatedAt } = useQuery({
     ...sessionQuery(id ?? ""),
     enabled: id !== null,
-    refetchInterval: SESSION_POLL_MS,
+    ...poll(SESSION_POLL_MS),
     refetchOnMount: false,
   });
   useEffect(() => {

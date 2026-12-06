@@ -22,6 +22,7 @@ import { RerunDialog } from "../features/transcript/RerunDialog";
 import { EditSpeakerDialog } from "../features/transcript/speakers/EditSpeakerDialog";
 import { AudioPlayerBar } from "../features/player/AudioPlayerBar";
 import { SignOutButton } from "../features/auth/SignOutButton";
+import { UsageLimitPrompt } from "../features/usage/UsageLimitPrompt";
 
 export function PlaybackPage() {
   const session = useSelectedSession();
@@ -158,6 +159,7 @@ export function PlaybackPage() {
       <NameDialog />
       <EditSpeakerDialog />
       <RerunDialog session={session} />
+      <UsageLimitPrompt />
     </div>
   );
 }

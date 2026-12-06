@@ -60,6 +60,7 @@ public partial class PlaybackStore
         await Collection<ExportConversationRecord>("export_conversations").DeleteOneAsync(x => x.Id == id);
         await DeleteSpeakerSession(id);
         await Collection<SessionRecord>("sessions").DeleteOneAsync(x => x.Id == id);
+        combinedAudioFileCache.Forget(id);
         syncLogs.TryRemove(id, out _);
         foreach (var reader in syncStates.Where(x => x.Value.SessionId == id)) syncStates.TryRemove(reader.Key, out _);
     }

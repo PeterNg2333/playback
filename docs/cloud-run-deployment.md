@@ -114,11 +114,26 @@ protected by the database password and TLS.
    login page. The app itself requires a signed-in demo user for its UI/API.
    Set the exact service URL as `PLAYBACK_PUBLIC_ORIGIN`; custom domains require
    their exact origin instead. Other origins are rejected.
-3. Choose instance-based billing (CPU outside requests), minimum instances **1**,
+3. Choose instance-based billing (CPU outside requests), minimum instances **0**,
    maximum instances **1**, and keep traffic on one active revision. Current AI
    queues/locks are in process memory and background workers need CPU between
    requests. This limits scaling; it does not guarantee task completion across
    restarts. Drain work before replacing a revision.
+
+   Minimum instances must be **0**: with 1, the instance (and its CPU, billed
+   under instance-based billing) runs all month even when no browser is open,
+   and its background workers keep reading the audio mount. The web app stops
+   polling when its tab is hidden and pauses after an unanswered four-hour
+   check, so with 0 the service can scale to zero once nobody is using it.
+   Trade-offs: the first request after idle waits for a cold start (container
+   start plus the Cloud Storage mount, which Cloud Run allows up to 30 seconds),
+   and scaling to zero stops the in-process queues. ASR, notes or quiet-audio
+   work still running when the last tab closes can be cut off mid-way; work
+   whose state is saved in MongoDB (for example chunks waiting for ASR, quiet
+   audio found by the recovery scan) is picked up again when an instance next
+   starts, but an interrupted provider call is sent again and billed again.
+   Keep a tab open until processing shown in the UI has finished. This
+   scale-to-zero behaviour has not been verified on Cloud Run.
 4. Use an external MongoDB and a **persistent writable volume** for audio and
    keys before keeping real recordings. The container runs as UID/GID **1654**;
    mounted directories must be writable by that identity. A persistent filesystem
@@ -159,7 +174,11 @@ one write-once file per SHA-256, so `ai_activity` documents keep only the hash):
    by hash, so a deleted object cannot be rebuilt from MongoDB.
 2. Grant the service account `roles/storage.objectUser` on that bucket.
 3. Add a Cloud Storage bucket volume at `/data`, writable, with mount options
-   `uid=1654;gid=1654` to match the container user.
+   `uid=1654;gid=1654;metadata-cache-ttl-secs=-1`. `uid`/`gid` match the
+   container user. `metadata-cache-ttl-secs=-1` keeps file metadata (exists,
+   size, type) cached with no expiry instead of Cloud Run's 60-second default,
+   so repeated existence checks stop turning into bucket requests (see
+   [Keeping bucket operations down](#keeping-bucket-operations-down)).
 4. Verify upload, immediate playback, seeking, retries, deletion, a prompt shown in
    the AI flow and login after instance replacement against the real cloud mount
    before keeping real recordings.
@@ -173,6 +192,54 @@ AI activity documents expire after 30 days (TTL index `activity_expiry`; Firesto
 deletes within a day of expiry, billed as normal deletes); lecture data does not
 expire. A prompt is read from the bucket at most once per instance: saved and read texts
 stay in memory by hash, and the misses of one activity request are read in parallel.
+
+### Keeping bucket operations down
+
+Every file call the app makes under `/data` (exists, open, read, list,
+write, rename) goes through Cloud Storage FUSE to the bucket and is billed as a
+Cloud Storage operation. In November 2026 a tab left open (polling every 250 ms
+in the background) kept the instance awake, and the quiet-audio worker re-read
+every quiet chunk and combined file of each session once or twice a minute:
+about 1.2 million Class A operations in roughly 24 instance-hours. The app now
+stops polling in hidden tabs, rebuilds a session's quiet audio at most once a
+minute and remembers in memory which audio files it has already read; the
+deployment settings below do the rest.
+
+Why the infinite metadata cache is acceptable here: Google recommends an
+infinite TTL only for volumes that are read-only or write-to-new, because the
+cache does not see changes made by any *other* client. In this deployment only
+the one Cloud Run instance writes the bucket, and Cloud Storage FUSE updates its
+own cache for writes, renames and deletes made through the mount. Chunk WAVs,
+their Opus copies and prompts are written once under a name containing their
+hash; a chunk's WAV is deleted once its Opus copy exists, and combined files
+and signing keys are replaced, all through the mount. Do **not** edit or delete objects in this bucket from the
+console, `gcloud storage` or another service while the app runs, and avoid two
+revisions serving at once (keep maximum instances 1 and one active revision):
+the running instance would keep serving stale metadata until it restarts. The
+stat cache stays bounded by `stat-cache-max-size-mb` (Cloud Run default 32 MB,
+about 1.5 KiB per file); older entries are evicted and simply looked up again.
+
+`npm run deploy:cloud-run` sets these options only when it creates the service;
+later runs keep the existing mount. An existing service needs one update that
+redefines the `data` volume the script created. Not run as part of this
+change, and not yet verified that gcloud accepts an existing volume name here
+(the console's Volumes tab can edit the mount options instead); check the
+result with `gcloud run services describe playback --region
+asia-east1`:
+
+```bash
+gcloud run services update playback \
+  --project peterngdev \
+  --region asia-east1 \
+  --min-instances 0 \
+  --max-instances 1 \
+  --add-volume name=data,type=cloud-storage,bucket=peterngdev-playback-data,mount-options="uid=1654;gid=1654;metadata-cache-ttl-secs=-1" \
+  --add-volume-mount volume=data,mount-path=/data
+```
+
+In gcloud the mount options are separated by semicolons and quoted, so the
+shell does not treat `;` as a command separator; in a service YAML
+(`mountOptions`) they are separated by commas.
 
 Bucket mounts use Cloud Storage FUSE: they are not fully POSIX-compliant and have
 no same-file write locking. The current temporary-file/move workflow passed on
@@ -325,4 +392,6 @@ References: [Cloud Run container contract](https://docs.cloud.google.com/run/doc
 [antiforgery](https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0),
 [Docker multi-stage builds](https://docs.docker.com/build/building/multi-stage/).
 Storage references: [Cloud Storage mounts](https://docs.cloud.google.com/run/docs/configuring/services/cloud-storage-volume-mounts),
+[Cloud Storage FUSE metadata cache](https://docs.cloud.google.com/storage/docs/cloud-storage-fuse/performance),
+[Cloud Storage FUSE config options](https://docs.cloud.google.com/storage/docs/cloud-storage-fuse/config-file),
 [NFS mounts](https://docs.cloud.google.com/run/docs/configuring/services/nfs-volume-mounts).
